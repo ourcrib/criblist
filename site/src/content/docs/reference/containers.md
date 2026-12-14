@@ -92,11 +92,11 @@ CI publishes to GHCR for releases, merges to `main`, and pull requests:
 | `dev` | A pull request is pushed to | Floating — newest PR build |
 
 ```text
-ghcr.io/stewartshea/criblist/{api,web}:v2026.12.07
-ghcr.io/stewartshea/criblist/{api,web}:latest
-ghcr.io/stewartshea/criblist/{api,web}:main
-ghcr.io/stewartshea/criblist/{api,web}:sha-<commit>
-ghcr.io/stewartshea/criblist/{api,web}:dev
+ghcr.io/ourcrib/criblist/{api,web}:v2026.12.07
+ghcr.io/ourcrib/criblist/{api,web}:latest
+ghcr.io/ourcrib/criblist/{api,web}:main
+ghcr.io/ourcrib/criblist/{api,web}:sha-<commit>
+ghcr.io/ourcrib/criblist/{api,web}:dev
 ```
 
 Deployments should pin a `v<date>` tag: a floating tag is resolved when a pod is
@@ -115,8 +115,8 @@ CribList is built to sit next to its sibling app on one host:
 
 | App | API | Web | GHCR image base |
 | --- | --- | --- | --- |
-| CribTracker | `3000` | `3001` | `ghcr.io/stewartshea/cribtracker` |
-| **CribList** | **`3010`** | **`3011`** | `ghcr.io/stewartshea/criblist` |
+| CribTracker | `3000` | `3001` | `ghcr.io/ourcrib/cribtracker` |
+| **CribList** | **`3010`** | **`3011`** | `ghcr.io/ourcrib/criblist` |
 
 The port defaults never collide, and the sidebar links the two projects so a
 household can find the other app. The only coupling between them is the optional

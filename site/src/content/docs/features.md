@@ -8,7 +8,7 @@ keeps: groceries and the hardware-store run, chores, packing, gift ideas, and
 the bigger shared efforts — the move, the renovation, the trip — that need more
 than a checkbox.
 
-It is the sibling app to [CribTracker](https://github.com/stewartshea/cribtracker).
+It is the sibling app to [CribTracker](https://github.com/ourcrib/cribtracker).
 CribTracker is the care log; CribList is the list and board app. They share a
 design language and a per-family encryption model, and they are built to run
 side by side.

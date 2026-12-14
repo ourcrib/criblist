@@ -9,10 +9,10 @@ import { REPO, SITE_BASE, SIBLING_SITE_URL } from './src/site.config.ts';
 import { baseRelativeLinks } from './src/satteri-base-links.mjs';
 
 /**
- * The repository is `stewartshea/criblist`, so GitHub Pages serves it as a
- * **project** site at `stewartshea.github.io/criblist` and every asset needs
+ * The repository is `ourcrib/criblist`, so GitHub Pages serves it as a
+ * **project** site at `ourcrib.github.io/criblist` and every asset needs
  * the `/criblist` prefix. Override `SITE_BASE` (and `SITE_URL`) to publish the
- * same build as a user site at `stewartshea.github.io` or from a custom domain
+ * same build as a user site at `ourcrib.github.io` or from a custom domain
  * without touching this file. `SITE_BASE` itself is defined in
  * `src/site.config.ts` so page content can build base-prefixed URLs from the
  * same single source.

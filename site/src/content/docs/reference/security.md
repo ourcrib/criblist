@@ -8,7 +8,7 @@ description: What CribList encrypts, how visibility is enforced, and the things 
 Please open a **private security advisory** rather than a public issue.
 
 <div class="ct-card ct-card--edge" style="margin:1.5rem 0">
-	<a href="https://github.com/stewartshea/criblist/security/advisories/new" rel="noopener">Open a private security advisory →</a>
+	<a href="https://github.com/ourcrib/criblist/security/advisories/new" rel="noopener">Open a private security advisory →</a>
 </div>
 
 ## The master key
@@ -142,4 +142,4 @@ access on the host. A VPN is a better front door than a hardening exercise.
 
 ## License
 
-[Apache-2.0](https://github.com/stewartshea/criblist/blob/main/LICENSE).
+[Apache-2.0](https://github.com/ourcrib/criblist/blob/main/LICENSE).

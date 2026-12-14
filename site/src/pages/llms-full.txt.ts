@@ -38,7 +38,7 @@ export const GET: APIRoute = async () => {
 
 > Simple daily lists and visual project boards for home and family — private when you want it, shared when you need it. Free on My CribList (hosted in Canada) or self-hosted, with offline sync and an embedded MCP server for AI agents.
 >
-> This file concatenates the CribList documentation. Source: https://github.com/stewartshea/criblist — License: Apache-2.0.`;
+> This file concatenates the CribList documentation. Source: https://github.com/ourcrib/criblist — License: Apache-2.0.`;
 
 	const text = [header, ...parts].join('\n\n---\n\n');
 	return new Response(`${text}\n`, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });

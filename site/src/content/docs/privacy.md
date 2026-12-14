@@ -13,7 +13,7 @@ CribList comes in two shapes, and this policy covers both:
   version, run for you in Canada. The rest of this page is about that.
 
 If anything here is unclear,
-[open an issue](https://github.com/stewartshea/criblist/issues) and ask.
+[open an issue](https://github.com/ourcrib/criblist/issues) and ask.
 
 ## Self-hosted: nothing to collect
 
@@ -117,17 +117,17 @@ anyone. The only external links are ordinary links you have to click.
 ## Who runs this
 
 My CribList is operated by the maintainer of
-[stewartshea/criblist](https://github.com/stewartshea/criblist), one person, in
+[ourcrib/criblist](https://github.com/ourcrib/criblist), one person, in
 their evenings, alongside its sibling app
-[CribTracker](https://github.com/stewartshea/cribtracker). The code is
+[CribTracker](https://github.com/ourcrib/cribtracker). The code is
 Apache-2.0 and auditable end to end — if you want to know exactly what the
 server does with a request, you can
-[read it](https://github.com/stewartshea/criblist).
+[read it](https://github.com/ourcrib/criblist).
 
 ## Changes to this policy
 
 If this policy ever changes, the change lands in
-[this repository](https://github.com/stewartshea/criblist) first, in the open,
+[this repository](https://github.com/ourcrib/criblist) first, in the open,
 before it takes effect. Material changes will be called out on this page — not
 quietly edited.
 

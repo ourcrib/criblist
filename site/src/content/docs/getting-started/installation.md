@@ -22,7 +22,7 @@ This is the shortest path to a working instance, and it is also the
 configuration to copy when you move to a server.
 
 ```bash
-git clone https://github.com/stewartshea/criblist.git
+git clone https://github.com/ourcrib/criblist.git
 cd criblist
 ./scripts/init-env.sh   # writes .env with freshly generated secrets
 docker compose up -d
@@ -54,7 +54,7 @@ That is the intended failure mode, not a bug — see
 
 ## Sitting beside CribTracker
 
-CribList is a sibling app to [CribTracker](https://github.com/stewartshea/cribtracker)
+CribList is a sibling app to [CribTracker](https://github.com/ourcrib/cribtracker)
 and is designed to run on the same host. It therefore binds **different ports by
 default**, so the two never collide:
 
@@ -94,16 +94,16 @@ CI publishes an image pair per release, tagged `v<date>` (for example
 unreleased merges. To pull instead of building:
 
 ```bash
-echo "$CR_PAT" | docker login ghcr.io -u stewartshea --password-stdin
+echo "$CR_PAT" | docker login ghcr.io -u <your-github-username> --password-stdin
 ```
 
 Then swap the `build:` / `image:` blocks in the Compose file, pinning a release:
 
 ```yaml
 api:
-  image: ghcr.io/stewartshea/criblist/api:v2026.12.07
+  image: ghcr.io/ourcrib/criblist/api:v2026.12.07
 web:
-  image: ghcr.io/stewartshea/criblist/web:v2026.12.07
+  image: ghcr.io/ourcrib/criblist/web:v2026.12.07
 ```
 
 Pin a release tag rather than `:latest`. Per-commit tags (`sha-<commit>`) are

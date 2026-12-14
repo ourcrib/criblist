@@ -68,11 +68,13 @@ if (help) {
 
 // Any CribList image reference — :tag or @sha256:digest — on one `image:` line.
 // The repo owner comes from GITHUB_REPOSITORY in the release workflow so a
-// fork's manifests would match too; the default is the canonical repo.
-const TARGET_REPO = (process.env.GITHUB_REPOSITORY || 'stewartshea/criblist').toLowerCase();
+// fork's manifests would match too; the default is the canonical repo. Also
+// matches legacy `stewartshea/criblist` paths so the first release after the
+// transfer to `ourcrib` migrates ovh-flux manifests automatically.
+const TARGET_REPO = (process.env.GITHUB_REPOSITORY || 'ourcrib/criblist').toLowerCase();
 const ESCAPED_REPO = TARGET_REPO.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const IMAGE_LINE = new RegExp(
-  `^(\\s*image:\\s*)ghcr\\.io/${ESCAPED_REPO}/(api|web)(?::[\\w.-]+|@sha256:[0-9a-f]+)(\\s*)$`,
+  `^(\\s*image:\\s*)ghcr\\.io/(?:${ESCAPED_REPO}|stewartshea/criblist)/(api|web)(?::[\\w.-]+|@sha256:[0-9a-f]+)(\\s*)$`,
 );
 
 if (!dirArg) fail('needs --dir <path to the ovh-flux criblist kustomization>');

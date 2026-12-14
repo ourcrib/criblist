@@ -131,7 +131,7 @@ add a task in a basement and watch it sync later.
 ## The CribTracker bridge
 
 CribList is the sibling app to
-[CribTracker](https://github.com/stewartshea/cribtracker), and the two are more
+[CribTracker](https://github.com/ourcrib/cribtracker), and the two are more
 useful together than apart: "the furnace filter is due" and "the diapers are
 running low" are, after all, list items. CribList exposes one optional inbound
 endpoint that turns CribTracker timeline events into tasks.

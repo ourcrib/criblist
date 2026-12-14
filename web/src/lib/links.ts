@@ -2,7 +2,7 @@
 // project URLs (the same ones in `site/src/site.config.ts`); keeping them in one
 // place means no help affordance hardcodes its own copy.
 export const DOCS_URL = 'https://www.criblist.ca';
-export const REPO_URL = 'https://github.com/stewartshea/criblist';
+export const REPO_URL = 'https://github.com/ourcrib/criblist';
 export const ISSUES_URL = `${REPO_URL}/issues`;
 /**
  * Where "Report an issue" goes. Discord is deliberate: it is the one support

@@ -35,7 +35,7 @@ const RENDER_DIR = join(PREVIEW_DIR, '.render');
 // not — a PR number is the only thing that ever goes in a preview hostname.
 const HOST_SUFFIX = 'previews.dev.criblist.ca';
 
-const IMAGE_REPO = `ghcr.io/${(process.env.GITHUB_REPOSITORY || 'stewartshea/criblist').toLowerCase()}`;
+const IMAGE_REPO = `ghcr.io/${(process.env.GITHUB_REPOSITORY || 'ourcrib/criblist').toLowerCase()}`;
 
 function fail(message) {
   console.error(`\npreview: ${message}\n`);
