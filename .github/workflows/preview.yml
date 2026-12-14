@@ -37,7 +37,7 @@ jobs:
       pull-requests: write
     outputs:
       preview_url: ${{ steps.deploy.outputs.preview_url }}
-      site_preview_url: ${{ steps.deploy.outputs.site_preview_url }}
+      site_preview_url: ${{ steps.deploy.outputs.preview_site_url }}
     concurrency:
       # One deployment per pull request, and a new push supersedes the
       # deployment in flight rather than queueing behind it.
@@ -111,7 +111,7 @@ jobs:
           set -euo pipefail
           for attempt in $(seq 1 60); do
             code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$PREVIEW_URL" || true)
-            if [ "$code" != 000 ] && [ "$code" != 502 ] && [ "$code" != 503 ] && [ "$code" != 504 ]; then
+            if [ -n "$code" ] && [ "$code" != 000 ] && [ "$code" != 502 ] && [ "$code" != 503 ] && [ "$code" != 504 ]; then
               echo "preview answered with $code after $attempt attempt(s)"
               exit 0
             fi
@@ -127,12 +127,12 @@ jobs:
       # the app hostname.
       - name: Wait for the docs site to answer
         env:
-          PREVIEW_SITE_URL: ${{ steps.deploy.outputs.site_preview_url }}
+          PREVIEW_SITE_URL: ${{ steps.deploy.outputs.preview_site_url }}
         run: |
           set -euo pipefail
           for attempt in $(seq 1 60); do
             code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$PREVIEW_SITE_URL" || true)
-            if [ "$code" != 000 ] && [ "$code" != 502 ] && [ "$code" != 503 ] && [ "$code" != 504 ]; then
+            if [ -n "$code" ] && [ "$code" != 000 ] && [ "$code" != 502 ] && [ "$code" != 503 ] && [ "$code" != 504 ]; then
               echo "docs site answered with $code after $attempt attempt(s)"
               exit 0
             fi
@@ -146,7 +146,7 @@ jobs:
         uses: actions/github-script@v7
         env:
           PREVIEW_URL: ${{ steps.deploy.outputs.preview_url }}
-          PREVIEW_SITE_URL: ${{ steps.deploy.outputs.site_preview_url }}
+          PREVIEW_SITE_URL: ${{ steps.deploy.outputs.preview_site_url }}
         with:
           script: |
             const marker = '<!-- criblist-preview -->';
@@ -190,7 +190,7 @@ jobs:
       - name: Add to the run summary
         env:
           PREVIEW_URL: ${{ steps.deploy.outputs.preview_url }}
-          PREVIEW_SITE_URL: ${{ steps.deploy.outputs.site_preview_url }}
+          PREVIEW_SITE_URL: ${{ steps.deploy.outputs.preview_site_url }}
         run: |
           {
             printf '### Preview environment\n\n'
