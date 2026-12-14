@@ -78,6 +78,14 @@ Call out anything that touches these, so a reviewer knows to look hard:
 - [ ] Does this add or change a mutating route body? (It must be validated with
       `zod`, with `owner_user_id` derived server-side.)
 
+## Documentation
+
+Every user-facing feature, behaviour change, MCP tool, or env var updates docs in the same PR (see `.opencode/skills/feature-docs/SKILL.md`):
+
+- [ ] Updated root `FEATURES.md` and `site/src/content/docs/features.md` (or confirmed N/A — internal/test/refactor only).
+- [ ] Updated affected pages under `site/src/content/docs/guides/`, `reference/`, `privacy.md`, `.env.example`, and `README.md` where applicable.
+- [ ] `cd site && npm run check && npm run build` passes (if `site/` changed).
+
 ## Anything else?
 
 <!-- Screenshots for UI changes are very welcome — one light and one dark theme

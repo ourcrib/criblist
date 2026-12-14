@@ -1,7 +1,13 @@
 ---
-title: First run
-description: Register the first account, create a list, and invite the rest of the household.
+title: First server setup
+description: Back up the master key, create the admin account, lock down registration, and invite your household on a fresh self-hosted CribList server.
 ---
+
+:::note[Using My CribList instead of running your own server?]
+Skip this page — the server and backups are already handled for you. Head
+straight to the [User guide](../guides/user-guide/) to make your first list and
+invite your family.
+:::
 
 ## Back up the master key before you log in
 

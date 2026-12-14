@@ -4,21 +4,22 @@ A preview is a real deployment of a pull request, in the cluster, with a
 database of its own:
 
 ```
-https://pr-42.previews.dev.criblist.ca
+https://pr-42.previews.dev.criblist.ca        # the app (API + web)
+https://site-pr-42.previews.dev.criblist.ca   # the documentation site
 ```
 
-Both tiers are deployed — the API and the web app — so a change can be
-exercised end to end, against real storage, before it merges. A preview is not a
-mock: registering an account on it creates a real family, with a real encrypted
-database.
+Both tiers are deployed — the API and the web app — plus the documentation
+site, so a change can be exercised end to end, against real storage, before it
+merges. A preview is not a mock: registering an account on it creates a real
+family, with a real encrypted database.
 
 ## How one is put together
 
 Everything that varies per pull request — the namespace, the image tags, the
 hostname — is rendered by [`scripts/preview.mjs`](../../../scripts/preview.mjs)
 into `.render/criblist-pr-<number>/` as a kustomize overlay on top of `base/`.
-The base never changes shape, so a preview is always the same two Deployments,
-the same two Services and the same HTTPRoute.
+The base never changes shape, so a preview is always the same three Deployments,
+the same three Services and the same two HTTPRoutes.
 
 ```
 base/                        the same for every preview
@@ -38,6 +39,7 @@ kustomization.
 | Namespace | `criblist-pr-<number>`, labelled `criblist.ca/preview=true` |
 | API | one Deployment and one Service, `Recreate` strategy, port 3010 |
 | Web | one Deployment and one Service, `Recreate` strategy, port 3011 |
+| Docs site | one Deployment and one Service, `Recreate` strategy, port 80 — the built `site/`, served by nginx |
 | Data | an `emptyDir` on the API (`sizeLimit: 512Mi`), so a preview starts empty and leaves nothing behind |
 | Secrets | `CRIBLIST_MASTER_KEY` and `JWT_SECRET`, derived per pull request and commit |
 | Priority | `criblist-preview`, so a preview is evicted before anything real and never preempts another pod |
@@ -76,8 +78,9 @@ server, and the namespace is deleted when the pull request closes.
 ## The hostname
 
 `criblist-pr-<number>` namespaces are reached at
-`pr-<number>.previews.dev.criblist.ca` and are covered by one wildcard, created
-once and not per pull request:
+`pr-<number>.previews.dev.criblist.ca` (the app) and
+`site-pr-<number>.previews.dev.criblist.ca` (the docs). Both are single-label
+hostnames under one wildcard, created once and not per pull request:
 
 - `*.previews.dev.criblist.ca` — a DNS A record pointing at the Traefik
   LoadBalancer. The preview HTTPRoutes deliberately carry **no**
@@ -88,9 +91,10 @@ once and not per pull request:
   on the Traefik Gateway. One certificate covers every preview, so opening a
   preview costs no ACME issuance and cannot hit a rate limit.
 
-A wildcard matches exactly one label, so `pr-42.previews.dev.criblist.ca` works
-and `a.b.previews.dev.criblist.ca` does not. A pull request number is the only
-thing that goes in a preview hostname.
+A wildcard matches exactly one label, so `pr-42.previews.dev.criblist.ca` and
+`site-pr-42.previews.dev.criblist.ca` work and `a.b.previews.dev.criblist.ca`
+does not. A pull request number is the only thing that goes in a preview
+hostname.
 
 The cluster side of this — the wildcard certificate, the ServiceAccount the
 deploy runs as, and the admission policy that limits that ServiceAccount to

@@ -205,6 +205,35 @@ Rules:
 - The dependency points one way: **CribTracker → CribList**. CribList must not
   reach into CribTracker's databases.
 
+## Feature Builds & Documentation Sync
+
+Every user-facing feature build, behaviour change, new/changed env var, or
+deprecation must update documentation **in the same PR** — never leave docs to
+catch up later:
+
+- **`FEATURES.md` (repo root)** — the canonical capability ledger for
+  contributors and agents of what ships on `main` today vs. what is still
+  planned. Update it whenever a feature, route, MCP tool, or env var changes.
+- **`site/src/content/docs/features.md`** (plus affected pages in `guides/`,
+  `reference/`, and `privacy.md`) — the published docs on `www.criblist.ca`.
+- **Strictly separate the two audiences** (load
+  `.opencode/skills/human-docs-writer/SKILL.md` and
+  `.opencode/skills/feature-docs/SKILL.md`):
+  - **User-facing pages** (`index.mdx`, `features.md`, `my-criblist.mdx`,
+    `guides/user-guide.md`, `guides/calendars.md`) are for **non-technical
+    household members** (including `my.criblist.ca` users who never touch
+    Docker). Write in plain everyday English — **no** engineer-to-power-user
+    jargon (*API*, *localStorage*, *queued and replayed*, *8 × 2 presets*,
+    *semantic tokens*, *single transaction*, *SHA-256*, *OAuth*, or server env
+    vars).
+  - **Self-hosting & reference pages** (`self-host.mdx`, `getting-started/*`,
+    ops guides, `reference/*`) are for **people deploying and running the
+    server** — keep exact commands, env vars, encryption details, and MCP
+    schemas there.
+- Verify every UI label and default against `api/` and `web/`, never document
+  unimplemented routes as shipped, and confirm
+  `cd site && npm run check && npm run build` passes.
+
 ## Toolchain Pins
 
 `rollup` is pinned EXACT (`4.63.4`) in `web/package.json`. Do not bump it,
