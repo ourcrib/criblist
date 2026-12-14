@@ -205,6 +205,24 @@ Rules:
 - The dependency points one way: **CribTracker → CribList**. CribList must not
   reach into CribTracker's databases.
 
+## Feature Builds & Documentation Sync
+
+Every user-facing feature build, behaviour change, new/changed env var, or
+deprecation must update documentation **in the same PR** — never leave docs to
+catch up later:
+
+- **`FEATURES.md` (repo root)** — the canonical capability ledger of what ships
+  on `main` today vs. what is still planned. Update it whenever a feature, route,
+  MCP tool, or env var lands or changes.
+- **`site/src/content/docs/features.md`** (plus any affected guide in `guides/`
+  or reference page in `reference/`, and `privacy.md` if emails or outbound
+  requests change) — the published user-facing docs on `www.criblist.ca`.
+- Load the **`Feature Docs Sync`** skill (`.opencode/skills/feature-docs/SKILL.md`)
+  when writing or updating docs: verify every UI label, default, and env var
+  against `api/` and `web/`, keep the warm plain-spoken household voice (zero AI
+  buzzwords), never document unimplemented routes as shipped, and verify
+  `cd site && npm run check && npm run build` passes.
+
 ## Toolchain Pins
 
 `rollup` is pinned EXACT (`4.63.4`) in `web/package.json`. Do not bump it,

@@ -1,17 +1,17 @@
 ---
 title: Features
-description: What CribList actually does — lists, boards, smart views, private and shared spaces, themes, offline sync, and the MCP agent server.
+description: What CribList does today — everyday lists, Kanban boards, My Day weather and planning, public wishlists, templates, calendars, email digests, and MCP agent access.
 ---
 
-CribList is a private home for the lists and projects a household actually
-keeps: groceries and the hardware-store run, chores, packing, gift ideas, and
+CribList is a private home for the lists and projects a household keeps:
+groceries and the hardware-store run, chores, packing, birthday wishlists, and
 the bigger shared efforts — the move, the renovation, the trip — that need more
 than a checkbox.
 
 It is the sibling app to [CribTracker](https://github.com/ourcrib/cribtracker).
 CribTracker is the care log; CribList is the list and board app. They share a
 design language and a per-family encryption model, and they are built to run
-side by side.
+side by side (CribList on **3010/3011**, CribTracker on **3000/3001**).
 
 This page describes what is in the app today. [First run →](getting-started/first-run/)
 gets you to a signed-in instance; [User guide →](guides/user-guide/) walks
@@ -23,63 +23,78 @@ Fast, low-friction checklists for everyday errands — a quick-add box, one
 satisfying tap to check something off, a star that means something, and done
 items out of your way — paired with visual drag-and-drop boards when a project
 needs stages, labels, due dates, checklists, and assignees. Same data, two ways
-to see it, switched on desktop with one compact `[ List | Board ]` toggle.
+to see it, switched with one compact `[ List | Board ]` toggle.
 
 ## Two views, one list
 
-Every list and project can be viewed as a simple checklist on any device, or
-switched to a full-width Kanban board on desktop.
+Every list and project can be viewed as a simple checklist or switched to a
+Kanban board.
 
 ### List view
 
-The fast path, and the default on mobile:
+The fast path, and the default for lists:
 
 - A **quick-add box pinned at the top** — type a title, press Enter, keep
   typing. No modal for the common case, and it works offline.
-- Tasks **grouped by section** (or board column) when the list has them, and a
-  flat list otherwise. Completed items never interleave with open ones.
-- A **satisfying one-tap checkbox** on the left — the row's primary action, big
-  enough to hit without aiming — and a **star (`★`) toggle on the right** that
-  moves the item into Starred immediately, with no confirm.
-- **Due-date and subtask-count pills** on the row (`Tomorrow`, `2/5`).
+- Tasks **grouped by section** (or board column) when the list has them, or
+  sorted manually, by **label** (handy when one shopping list covers three
+  stores), by **due date**, by **priority**, or **A–Z**. Completed items never
+  interleave with open ones.
+- A **one-tap checkbox** on the left — big enough to hit without aiming — and a
+  **star (`★`) toggle on the right** that puts the item into Starred right away.
+- **Due-date, label, custom-field, and subtask-count (`2/5`) pills** on the row.
 - A **collapsible "Completed" drawer** at the bottom — collapsed by default,
-  expanding to show done items with an inline "clear completed".
+  expanding to show done items with an inline **clear completed** action.
 
 ### Board view
 
-The planning path on desktop browsers:
+The planning and triage path:
 
-- **Horizontal-scrolling columns** with **draggable cards** between them, plus
-  an **expand-width toggle** so wide boards can use the full browser window.
-- **Rearrange columns** by dragging their handle, or from the column menu — and
-  **add a column** to the left or right of any existing one, so a new stage can
-  sit earlier in the flow instead of only at the far right.
-- A **column quick-add** at the foot of each lane, **label color bars** drawn
-  from theme tokens, **due badges**, **checklist progress bars**, and
-  **assignee avatar pills**.
-- On **mobile**, projects automatically show as clean column-grouped lists so
-  phones never fight horizontal dragging.
+- **Horizontal-scrolling columns** on desktop with **draggable cards** between
+  them, plus an **expand-width toggle** so wide boards can use the whole browser
+  window.
+- **Rearrange columns** by dragging their handle or from the column menu (`⋮`),
+  and **insert a column** to the left or right of any existing stage.
+- **Column roles and WIP limits** — mark a column as **Done** (dropping a card
+  there completes it automatically, like *Purchased*) or **Rejected** (parks
+  ruled-out ideas without counting them as completed tasks), and set optional
+  work-in-progress caps.
+- **One-step Triage & Move** — move a card to another stage and leave a short
+  reason (such as `Proposed → Rejected: over budget`) in one action.
+- **Mobile-first board layout** — on phones, boards switch cleanly one column at
+  a time instead of squishing lanes horizontally.
 
-Tapping a card or a row opens the same task drawer, whether you are in List or
+Tapping a card or a row opens the same task sheet, whether you are in List or
 Board view.
 
-## Smart Views
+## Smart Views, Search & My Day
 
-Five views cut across every list so what matters surfaces without you digging
-for it. They are the same rows with one more predicate — not a separate store —
-so they can never fall out of sync with the lists themselves.
+Five Smart Views cut across every list so what matters surfaces without digging.
+They query the same tasks rather than keeping a second copy, so they never drift
+out of sync.
 
 | Smart View | What it answers |
 | --- | --- |
-| **My Day** | The handful of things you chose to focus on today, across every list. |
-| **Starred** | The `★` items — the "keep an eye on this" set, wherever they live. |
-| **Inbox** | Everything you quick-added, before it has found a home. |
-| **Assigned** | Tasks assigned to you, pulled out of every shared list. |
-| **Upcoming** | Tasks with a due date, soonest first — what is coming. |
+| **My Day** | Today's calendar and weather briefing, a smart **Day Planner**, and the tasks you picked for today. |
+| **Starred** | Your `★` items — the "keep an eye on this" set, wherever they live. |
+| **Inbox** | Everything you quick-added before filing it into a list or project. |
+| **Assigned to Me** | Tasks assigned to you across shared household lists and projects. |
+| **Upcoming** | Open tasks with a due date, soonest first. |
 
-On a phone the five pillars are **My Day**, **Lists**, **Projects**,
-**Private**, and **Shared**, so the two spaces and the two containers are always
-one tap away.
+- **My Day briefing & Day Planner** — **My Day** opens with your pinned
+  quick-add bar above **Today at a Glance**: how many calendar events are on the
+  books today, what is up next, and your household's current weather (powered by
+  Open-Meteo under **Settings → Weather**, in `°F` or `°C`, with no API key
+  needed). Underneath, the collapsible **Day Planner** suggests open tasks —
+  undated ones included — nudging outdoor errands up on clear mild days and
+  indoor tasks up when the weather turns wet or freezing, or keeping the list
+  light when your calendar is packed.
+- **Global Search** — jump to **Search** at the top of the sidebar to match
+  projects, lists, task titles, notes, labels, and subtasks across everything
+  you are allowed to see.
+- **Five pillars on mobile** — on a phone, the bottom bar keeps **My Day**,
+  **Lists**, **Projects**, **Starred**, and **Space** (the full workspace
+  drawer) within thumb reach.
 
 ## Private and Family spaces
 
@@ -88,130 +103,159 @@ Every project, list, and standalone task carries a **visibility**:
 - **`private`** — visible only to you.
 - **`family`** — visible to every member of the household.
 
-The important part is that this is enforced in the **API**, not merely hidden in
-the UI. A private list is strictly invisible to other family members — it cannot
-leak through a join, a count, a search, or a bulk export. The client's
-lock/people badge reflects exactly what the server enforces; if the two ever
-disagreed, the API is right.
+This boundary is enforced in the **API**, not merely hidden in the interface. A
+private list is invisible to other family members — it never leaks through a
+join, a count, a search, an email digest, or a non-owner export. The lock and
+people badges in the app reflect the exact rule the server enforces.
 
-Creating defaults to **private** (the safe choice), with a one-tap "Share with
-family" on the task drawer. See the
-[security model →](reference/security/) for how visibility and the encrypted
-per-family database fit together.
+Standalone **Inbox** tasks start **private** by default. New lists and projects
+take the space you open them from (**My Private Space** or **Family Shared
+Space**), and you can flip any item you own between private and shared from its
+settings or task sheet. See the [security model →](reference/security/) for how
+visibility and per-family encryption fit together.
 
-## Tasks: labels, dates, checklists, assignees
+## Tasks: checklists, faceted labels, custom fields & comments
 
 - **Subtasks are checklists** with a `2/5` count pill on the row and a filled
-  **progress bar** on the board card. (Nesting a task under a task is
-  deliberately unsupported — a checklist is the shape that scales.)
-- **Labels** are per-list, colored from theme tokens so they stay legible in
-  every preset, and assigned many-to-many.
-- **Due dates** power **Upcoming** and the "soonest first" ordering.
-- **Assignees** are household members, which is what makes **Assigned** useful.
-- **Notes and comments** live on the task drawer.
+  **progress bar** on the board card.
+- **Faceted `key:value` labels** — use plain tags (`Errands`, `Costco`) or
+  grouped facets (`for:Mom`, `for:Dad`, `store:Hardware`). On a board, the label
+  filter bar matches any tag within the same facet (`for:Mom` OR `for:Dad`) and
+  narrows across different facets (`for:Mom` AND `store:Hardware`).
+- **Custom task fields & spend totals** — create reusable fields under
+  **Settings → Custom task fields** (`Text`, `Number`, `Currency`, `URL`,
+  `Date`, or `Checkbox`, scoped to private or family) and attach them only to
+  the lists or projects that need them — such as `Cost`, `Product Link`, and
+  `Size` on a gift board while keeping Groceries plain. When a **Currency**
+  field is attached, Board view automatically totals the spend per column and
+  across the board.
+- **Priority, assignees, notes & feedback threads** — every task carries a
+  priority (`low`, `normal`, `high`, `urgent`), an optional household assignee,
+  free-form notes, and a chronological comment thread for decisions and notes.
 
-## 16-preset theme engine
+## Public wishlists & gift registries
 
-CribList ships the same theme engine as CribTracker: **8 palettes × light/dark =
-16 presets**, plus a custom theme editor. The palettes are **crib**, **forest**,
-**sage**, **slate**, **espresso**, **terracotta**, **ocean**, and **blush**, and
-the default is **crib**, derived from the CribList mark.
+Sometimes a list needs to leave the house — a birthday wishlist, a holiday gift
+list, or a baby registry — without asking grandparents and friends to create an
+account.
 
-Every color in the app is a semantic token (`bg-surface`, `text-ink`,
-`bg-primary`, `border-line`, and so on) rather than a hardcoded value, which is
-why a theme change repaints the whole UI — including board label colors — at
-once. Your choice is applied before the page renders, so there is no flash of
-the default palette on load.
+- **Unlisted `/w/<token>` links** — open any list's **Share** menu to turn on a
+  public link, add an optional welcome note, and revoke or regenerate the link
+  whenever the occasion is over. Live shared lists carry a **Public** badge in
+  the sidebar, search, and Smart Views so you never forget what is shared.
+- **Guest item claiming ("I got this")** — guests browse the list with no login
+  and tap **Claim** (optionally leaving their name and a private note to
+  themselves) so two people never buy the same gift. A guest can undo their own
+  claim from the same browser, and household members can clear a claim if plans
+  change.
+- **Surprise mode** — flip on **Hide claims from me** when the wishlist is your
+  own: guests still see what has already been claimed so they avoid duplicates,
+  while your view inside CribList keeps the surprise intact.
 
-## Offline outbox
+## Reusable templates
 
-A quick-add or a check-off made without a connection is queued on the device,
-under the `criblist.outbox` key, and replayed when connectivity returns. The
-queue flushes when the app mounts and every 60 seconds, and is capped to the
-most recent 200 entries so it cannot grow without bound. This is what makes
-logging work in a basement, a parking garage, or a plane that is still taxiing.
+Stop rebuilding the same seasonal checklists and trip boards from scratch:
 
-## Multi-caregiver, one household
+- **Built-in gallery** — 12 ready-to-use list and board templates across five
+  household categories (**Seasonal & Home**, **Travel & Packing**, **Routines**,
+  **Hosting & Events**, and **Household Projects**), from *Fall & Winter Home
+  Maintenance* and *Family Road Trip Packing* to *Holiday Gift Planning* and
+  *Moving & Relocation*.
+- **Custom templates** — save any live list or project as a reusable template
+  (private or family-shared), edit its columns and tasks, or sync changes from a
+  live board back into its template with a preview diff first.
+- **Relative due dates** — template tasks can carry day offsets ("7 days before
+  departure"), which turn into real calendar dates when you pick an anchor date.
 
-Several people can work from the same family. Each family has **owner**,
-**admin**, and **member** roles; inviting someone by email adds them to the same
-household, where they see every **family** list and only their own **private**
-ones.
+## Shared calendar & ICS sync
+
+Households rarely live in one calendar app, so CribList uses plain **iCalendar
+(`.ics`)** links in both directions — no OAuth app to register, no cloud console
+setup, and secret feed URLs encrypted at rest.
+
+- **Inbound ICS feeds** — paste any `.ics` or `webcal://` URL (Google Calendar,
+  Hotmail / Outlook.com, Apple iCloud, Nextcloud, or school and sports feeds).
+  Pick a **share mode** per feed: **Private** (only you), **Busy only** (the
+  household sees free/busy blocks with titles, locations, and descriptions
+  stripped in the API — ideal for work calendars), or **Family** (full details).
+- **Outbound `.ics` task feeds** — mint a revocable subscription link scoped to
+  all your visible tasks, family shared tasks only, or tasks assigned to you,
+  and subscribe from Google, Outlook, or Apple Calendar.
+- **Unified Calendar view & availability hints** — view family feeds and due
+  tasks together in **Month**, **Week**, or **Agenda** layout, highlight **Open
+  days** where everyone is free, and check household availability right inside a
+  task's due-date picker.
+
+See [Calendars →](guides/calendars/) for step-by-step setup and refresh timing.
+
+## Daily & weekly email digests
+
+When outbound email (SMTP) is configured on the instance, each household member
+can opt into a morning or weekly summary under **Settings → Email
+notifications**:
+
+- **Daily morning digest & weekly planning digest** — delivered at your chosen
+  hour (and weekday) in the household's timezone, never the server's.
+- **Scoped to what you care about** — include all visible tasks, tasks assigned
+  to you plus your private tasks, assigned only, or family shared only, with a
+  `1`, `3`, `7`, or `14`-day approaching window and an optional 7-day completion
+  recap on the weekly email.
+- **Quiet by default** — off until you turn it on, skips empty mornings when
+  there is nothing due, lets you send a preview immediately, and includes a
+  one-click unsubscribe link in every footer.
+
+## Activity, recovery, themes & offline
+
+- **Family Activity stream** — **Activity** in the sidebar keeps a 365-day log
+  of what changed across the workspace, filtered by the same private/family
+  rules as the lists themselves.
+- **Recently deleted & Archive** — deleting a list or project moves it to
+  **Recently deleted** for a household-configurable recovery window (7 days by
+  default, adjustable from 1 to 365 days by owners and admins) before it is
+  purged for good. **Archive** tucks finished projects away indefinitely without
+  deleting them.
+- **16-preset theme engine** — **8 palettes × light/dark = 16 presets**
+  (**crib**, **forest**, **sage**, **slate**, **espresso**, **terracotta**,
+  **ocean**, and **blush**), plus a custom theme editor. Every surface and board
+  label uses semantic tokens, applied before first paint with no flash.
+- **Offline outbox** — quick-adds and task updates made offline queue locally
+  under `criblist.outbox` (up to 200 entries) and sync automatically when your
+  connection returns.
+- **Multi-caregiver roles & backup** — invite household members as **owner**,
+  **admin**, or **member**; export or restore a family's workspace as JSON under
+  **Settings → Data**, and snapshot encrypted SQLCipher volumes with the backup
+  CLI. See [Backup & restore →](guides/backup-and-restore/).
 
 :::note[Roles govern administration; visibility governs content]
-An owner can manage members and export the family's data, but an owner does
-**not** automatically see a member's **private** lists through the normal API.
-The two are orthogonal on purpose.
+An owner or admin can manage invitations and household retention settings, but
+they do **not** see another member's **private** lists in the app. Administration
+and personal privacy stay separate on purpose.
 :::
 
 ## Agent access (MCP)
 
-CribList can hand its own operations to an AI agent you run, over the **Model
-Context Protocol**, so the agent can answer "what's on the Groceries list?" or
-add three tasks at once — without CribList running a model of its own.
+CribList can expose its workspace to an AI agent you run over the **Model
+Context Protocol** at `POST /mcp` — so an agent can check what is due this week,
+triage a gift board, sum a project's `Cost` column, or stamp out a packing list
+from a template, without CribList running a model of its own.
 
-Under **Settings → Agents** you mint an opaque token (shown once, stored only as
-a hash, revocable at any time) and paste the generated config into your client.
-Every tool is a thin shell over a route the app already has, and every call is
-scoped to your family's database **and to the visibility you are allowed to
-see**, so an agent can never read a private list it does not own. There is no
-delete tool; deletes are out of scope for the agent surface.
+Under **Settings → Agent & MCP access**, any signed-in member can mint a
+personal `cl_mcp_` token (shown once, stored only as a SHA-256 hash, revocable
+at any time), optionally narrowed to **Read-only** or **Family items only**
+(`allowPrivate` off). Every tool runs through the same routes and visibility
+rules as the web app.
 
-See [Agent access (MCP) →](reference/agent-access/) for the endpoint, the
-config, and the tool list.
-
-## Shared calendar & ICS sync
-
-Calendars rarely live in one app, so CribList speaks the one standard every app
-already understands: **iCalendar (`.ics`)**. No OAuth app to register, no cloud
-console setup, and no third party in the middle — the feeds live inside your
-family's own encrypted database.
-
-- **Inbound ICS aggregation** — paste any `.ics` or `webcal://` link (Google
-  Calendar's secret address, a published Outlook.com calendar, an iCloud public
-  calendar, or a school or sports feed) and its events appear on a single shared
-  calendar. Each feed carries a **share mode**: **Private** (only you), **Busy
-  only** (the household sees free/busy times, with titles, locations, and
-  descriptions stripped in the API — the right default for work calendars), or
-  **Family** (full details). Your secret ICS URL is encrypted at rest and never
-  shown to other members.
-- **Outbound `.ics` task feeds** — generate a secret, revocable subscription
-  link and subscribe to it from Google Calendar, Outlook.com, or Apple Calendar,
-  so the tasks due in CribList show up where you already look. Scope it to all
-  your visible tasks, family shared tasks only, or just what is assigned to you.
-- **A shared Calendar view** — every visible family feed and every due task on
-  one surface, in **Month**, **Week**, or **Agenda** layout, with an **Open days**
-  highlight for spotting the days nobody is busy.
-- **Due-date availability hints** — the task drawer's due-date picker shows the
-  household's free/busy state for the selected day and a mini-month you can pick
-  a free date from, without ever exposing a private calendar's titles.
-
-Calendar events pulled in from outside are **read-only** in CribList, and sync is
-periodic rather than instant; see [Calendars →](guides/calendars/) for setup, the
-share modes, and honest refresh-timing expectations.
-
-## Themes, roles, and the rest
-
-- **Export / restore** — move a whole family's dataset as JSON, owner/admin
-  gated. See [Backup & restore →](guides/backup-and-restore/).
-- **CribTracker bridge** (optional) — turn a sibling CribTracker instance's
-  low-stock and due-maintenance events into CribList tasks in a shared list.
-  Off by default, one-directional, and family-target-only.
-- **Import** — bring lists in from a CribTracker export.
+See [Agent access (MCP) →](reference/agent-access/) for client setup and tools.
 
 ## What it deliberately does not do
 
-- **No telemetry, and no analytics.** CribList does not phone home, and nothing
-  reports back by default. If the hosted service ever counts usage, it is
-  **opt-in and off unless you enable it**, and it counts lists, projects, and
-  tasks — never their contents.
-- **No accounts-within-accounts, no social feed, no sharing by default.**
-  People are added to your household deliberately.
-- **No model inside CribList.** Agent access (MCP) lets an agent *you* run read
-  and write through CribList; CribList itself runs no model and does nothing
-  when no agent is attached.
-- **No real-time multiplayer sync engine.** This is a household list app, not a
-  shared-document editor; the offline outbox covers the common disconnected case
-  without pretending to be more.
-- **No hard delete as the default.** Containers archive rather than vanish, so
-  history survives; a private row you do not own cannot be mutated at all.
+- **No telemetry, and no analytics.** CribList does not phone home by default.
+  (If you set a household weather location, the server fetches forecasts for
+  those coordinates from Open-Meteo and nothing else.)
+- **No accounts-within-accounts, no social feed, no silent sharing.** People join
+  your household only when invited, and public wishlists are opt-in per list.
+- **No model inside CribList.** Agent access lets an agent *you* run talk to
+  your instance; CribList runs no model and does nothing in the background when
+  no agent is connected.
+- **No real-time multiplayer sync engine.** The offline outbox handles basements,
+  subways, and flights cleanly without the weight of operational-transform sync.
