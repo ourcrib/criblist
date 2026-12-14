@@ -21,9 +21,9 @@ jobs:
       contents: read
       packages: write
     strategy:
-      # Build api and web in parallel; each job is independent.
+      # Build api, web and site in parallel; each job is independent.
       matrix:
-        service: [api, web]
+        service: [api, web, site]
 
     steps:
       - name: Checkout
@@ -136,7 +136,7 @@ jobs:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK }}
           DISCORD_TITLE: Container build
           DISCORD_STATUS: ${{ needs.build.result == 'failure' && 'failure' || needs.build.result == 'cancelled' && 'cancelled' || 'success' }}
-          DISCORD_DESCRIPTION: Built the api and web images and, where the token allows, pushed them to GHCR.
+          DISCORD_DESCRIPTION: Built the api, web and site images and, where the token allows, pushed them to GHCR.
           DISCORD_FIELDS: |
             [
               {"name":"Build","value":"${{ needs.build.result }}","inline":true},

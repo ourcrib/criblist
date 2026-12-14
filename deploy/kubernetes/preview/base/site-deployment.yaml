@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: criblist-preview-site
+  labels:
+    app: criblist-preview-site
+spec:
+  replicas: 1
+  # Recreate, for the same reason as the API and web: a RollingUpdate would run
+  # two site pods at once on a single node that has almost no headroom.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: criblist-preview-site
+  template:
+    metadata:
+      labels:
+        app: criblist-preview-site
+    spec:
+      priorityClassName: criblist-preview
+      tolerations:
+        - key: node.kubernetes.io/memory-pressure
+          operator: Exists
+          effect: NoSchedule
+      containers:
+        - name: site
+          image: ghcr.io/ourcrib/criblist/site:dev
+          # The tag is replaced per PR with an immutable sha-<commit> tag, so
+          # there is nothing to re-resolve.
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 80
+              protocol: TCP
+          # The static site needs no runtime configuration: `SITE_BASE=/` and
+          # `SITE_URL` are baked in at build time (see site/Dockerfile).
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 5
+            successThreshold: 1
+            failureThreshold: 12
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi

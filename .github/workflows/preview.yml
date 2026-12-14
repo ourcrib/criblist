@@ -37,6 +37,7 @@ jobs:
       pull-requests: write
     outputs:
       preview_url: ${{ steps.deploy.outputs.preview_url }}
+      site_preview_url: ${{ steps.deploy.outputs.site_preview_url }}
     concurrency:
       # One deployment per pull request, and a new push supersedes the
       # deployment in flight rather than queueing behind it.
@@ -65,7 +66,7 @@ jobs:
           set -euo pipefail
           IMAGE_TAG="sha-${HEAD_SHA:0:12}"
           REPO_LOWER="$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')"
-          for image in "ghcr.io/${REPO_LOWER}/api" "ghcr.io/${REPO_LOWER}/web"; do
+          for image in "ghcr.io/${REPO_LOWER}/api" "ghcr.io/${REPO_LOWER}/web" "ghcr.io/${REPO_LOWER}/site"; do
             for attempt in $(seq 1 60); do
               if docker manifest inspect "$image:$IMAGE_TAG" >/dev/null 2>&1; then
                 echo "$image:$IMAGE_TAG is in the registry"
@@ -96,8 +97,9 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/preview.mjs deploy --pr "$PR_NUMBER" --sha "$HEAD_SHA" | tee /tmp/preview-deploy.log
-          # The line is already in the `name=value` form the runner wants.
+          # The lines are already in the `name=value` form the runner wants.
           grep '^PREVIEW_URL=' /tmp/preview-deploy.log >> "$GITHUB_OUTPUT"
+          grep '^PREVIEW_SITE_URL=' /tmp/preview-deploy.log >> "$GITHUB_OUTPUT"
 
       # A preview is a real deployment; this is the smoke test that it actually
       # answers over the wildcard hostname before the URL is posted. CribList has
@@ -119,20 +121,44 @@ jobs:
           echo "::error::$PREVIEW_URL never answered."
           exit 1
 
+      # The docs site is static, so once its pod is ready it answers
+      # immediately; this is the same smoke test over the wildcard hostname, so
+      # a TLS or route regression on the site hostname fails the run, not just
+      # the app hostname.
+      - name: Wait for the docs site to answer
+        env:
+          PREVIEW_SITE_URL: ${{ steps.deploy.outputs.site_preview_url }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$PREVIEW_SITE_URL" || true)
+            if [ "$code" != 000 ] && [ "$code" != 502 ] && [ "$code" != 503 ] && [ "$code" != 504 ]; then
+              echo "docs site answered with $code after $attempt attempt(s)"
+              exit 0
+            fi
+            echo "waiting for $PREVIEW_SITE_URL ($attempt/60, last code $code)"
+            sleep 10
+          done
+          echo "::error::$PREVIEW_SITE_URL never answered."
+          exit 1
+
       - name: Report the URL on the pull request
         uses: actions/github-script@v7
         env:
           PREVIEW_URL: ${{ steps.deploy.outputs.preview_url }}
+          PREVIEW_SITE_URL: ${{ steps.deploy.outputs.site_preview_url }}
         with:
           script: |
             const marker = '<!-- criblist-preview -->';
             const url = process.env.PREVIEW_URL;
+            const siteUrl = process.env.PREVIEW_SITE_URL;
             const sha = process.env.HEAD_SHA.slice(0, 7);
             const body = [
               marker,
               '### Preview environment',
               '',
-              `- **URL:** ${url}`,
+              `- **App:** ${url}`,
+              `- **Docs site:** ${siteUrl}`,
               `- **Commit:** \`${sha}\``,
               '',
               'A real deployment of this pull request, in the cluster, with a',
@@ -164,8 +190,13 @@ jobs:
       - name: Add to the run summary
         env:
           PREVIEW_URL: ${{ steps.deploy.outputs.preview_url }}
+          PREVIEW_SITE_URL: ${{ steps.deploy.outputs.site_preview_url }}
         run: |
-          printf '### Preview environment\n\n%s\n' "$PREVIEW_URL" >> "$GITHUB_STEP_SUMMARY"
+          {
+            printf '### Preview environment\n\n'
+            printf -- '- **App:** %s\n' "$PREVIEW_URL"
+            printf -- '- **Docs site:** %s\n' "$PREVIEW_SITE_URL"
+          } >> "$GITHUB_STEP_SUMMARY"
 
   notify:
     name: Notify Discord
@@ -189,7 +220,8 @@ jobs:
           DISCORD_FIELDS: |
             [
               {"name":"Deploy","value":"${{ needs.deploy.result }}","inline":true},
-              {"name":"Preview URL","value":"${{ needs.deploy.outputs.preview_url || 'not available' }}","inline":false}
+              {"name":"App URL","value":"${{ needs.deploy.outputs.preview_url || 'not available' }}","inline":false},
+              {"name":"Docs site URL","value":"${{ needs.deploy.outputs.site_preview_url || 'not available' }}","inline":false}
             ]
         run: node scripts/notify-discord.mjs
 
