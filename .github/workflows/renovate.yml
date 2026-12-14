@@ -1,0 +1,21 @@
+name: Renovate
+
+on:
+  schedule:
+    # Mondays 10:00 UTC (~05:00/06:00 America/Toronto)
+    - cron: "0 10 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: renovate-${{ github.repository }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  renovate:
+    uses: ourcrib/.github/.github/workflows/renovate.yml@main
+    secrets: inherit
