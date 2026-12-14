@@ -11,9 +11,9 @@ body:
         actually hit, so a concrete use case moves much further than a general
         preference. Before you write, please:
 
-        - Search [existing issues](https://github.com/stewartshea/criblist/issues)
-          and [discussions](https://github.com/stewartshea/criblist/discussions).
-        - Check the [roadmap](https://stewartshea.github.io/criblist/project/roadmap/)
+        - Search [existing issues](https://github.com/ourcrib/criblist/issues)
+          and [discussions](https://github.com/ourcrib/criblist/discussions).
+        - Check the [roadmap](https://www.criblist.ca/project/roadmap/)
           — it may already be planned, under "Deliberately not planned", or shipped.
 
         This form follows the same four questions the roadmap uses, so the answer

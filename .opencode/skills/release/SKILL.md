@@ -25,7 +25,7 @@ tag or a release. Wait for the run to finish and confirm it went green.
 2. **GitHub Release** — creates it with notes generated from the merged PRs
    since the previous tag, so there is no changelog file to keep in step.
 3. **Images** — dispatches `build-containers.yml` at the new tag, publishing
-   `ghcr.io/stewartshea/criblist/{api,web}:<tag>`.
+   `ghcr.io/ourcrib/criblist/{api,web}:<tag>`.
 4. **Deploy** — waits for those images to exist, pins the `ovh-flux` cluster
    manifests (`clusters/prod-saz/criblist`) to the tag, and pushes. Flux then
    reconciles, which is what actually updates the **my.criblist.ca** public

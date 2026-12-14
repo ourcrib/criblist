@@ -28,13 +28,13 @@
 	"license": "Apache-2.0",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/stewartshea/criblist.git",
+		"url": "git+https://github.com/ourcrib/criblist.git",
 		"directory": "web"
 	},
 	"bugs": {
-		"url": "https://github.com/stewartshea/criblist/issues"
+		"url": "https://github.com/ourcrib/criblist/issues"
 	},
-	"homepage": "https://github.com/stewartshea/criblist#readme",
+	"homepage": "https://github.com/ourcrib/criblist#readme",
 	"dependencies": {
 		"@fontsource/fira-mono": "^4.5.10",
 		"@fontsource/inter": "^5.0.0",

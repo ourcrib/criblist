@@ -6,7 +6,7 @@ household actually keeps: groceries and the hardware-store run, chores, packing,
 gift ideas, and the bigger shared efforts (the move, the renovation, the trip)
 that need more than a checkbox.
 
-It is the sibling app to [CribTracker](https://github.com/stewartshea/cribtracker).
+It is the sibling app to [CribTracker](https://github.com/ourcrib/cribtracker).
 CribTracker is the care log; CribList is the list and board app. They share a
 design language and a per-family encryption model, they sign in the same way,
 and they are built to run side by side — CribList on **3010/3011**, CribTracker
@@ -52,7 +52,7 @@ you hold.
 ## Quick start
 
 ```bash
-git clone https://github.com/stewartshea/criblist.git
+git clone https://github.com/ourcrib/criblist.git
 cd criblist
 ./scripts/init-env.sh   # writes .env with freshly generated secrets
 docker compose up -d

@@ -9,7 +9,7 @@ this document as the target, unless an ADR says otherwise.
 
 ## 1. Brand & the CribTracker relationship
 
-CribList is a **sibling app** to [CribTracker](https://github.com/stewartshea/cribtracker),
+CribList is a **sibling app** to [CribTracker](https://github.com/ourcrib/cribtracker),
 not a module inside it and not a fork of it.
 
 | | CribTracker | CribList |
@@ -18,7 +18,7 @@ not a module inside it and not a fork of it.
 | Verbs | *record* what happened | *plan* what is next |
 | Data | time-series-ish records per family | projects, lists, columns, tasks |
 | Default ports | API `3000`, web `3001` | API `3010`, web `3011` |
-| Repo | `stewartshea/cribtracker` | `stewartshea/criblist` |
+| Repo | `ourcrib/cribtracker` | `ourcrib/criblist` |
 
 They are **designed to run side by side on one host**: different ports, the same
 sign-in shape, the same theme engine, the same encryption model, and a shared

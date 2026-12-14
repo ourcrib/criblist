@@ -18,7 +18,7 @@ encryption model, and a single, one-way bridge that turns a CribTracker event
 CribList stays the app you open to decide what to do about it.
 
 It is built in the open, in the same spirit as its sibling. If that direction is
-wrong for your household, [open an issue](https://github.com/stewartshea/criblist/issues)
+wrong for your household, [open an issue](https://github.com/ourcrib/criblist/issues)
 — the ordering responds to what people actually hit.
 
 ## Planned
@@ -55,12 +55,12 @@ Worth being explicit, because "no" is easier to respect when it is written down.
 
 The current feature set is in [Features →](../features/), and every release is
 written up in [What's new →](../whats-new/) — assembled from the project's
-[GitHub releases](https://github.com/stewartshea/criblist/releases) at build
+[GitHub releases](https://github.com/ourcrib/criblist/releases) at build
 time.
 
 ## Have a say
 
 The roadmap reflects one person's evenings. If something here is wrong for your
-household, [open an issue](https://github.com/stewartshea/criblist/issues) — the
+household, [open an issue](https://github.com/ourcrib/criblist/issues) — the
 ordering responds to what people actually hit, and a concrete use case moves
 further than enthusiasm.

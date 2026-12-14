@@ -220,6 +220,6 @@ full tool list.
 ## Getting help
 
 Something wrong, or a question the docs do not answer?
-[Open an issue](https://github.com/stewartshea/criblist/issues) or ask in the
+[Open an issue](https://github.com/ourcrib/criblist/issues) or ask in the
 [Discord](https://discord.gg/3jHqNgrxWF) — an issue on the tracker is the fastest
 route to a fix.

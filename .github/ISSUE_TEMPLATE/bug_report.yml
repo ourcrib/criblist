@@ -10,12 +10,12 @@ body:
         Thanks for taking the time to file a bug — it genuinely helps. Before you
         go on, please:
 
-        - Search [existing issues](https://github.com/stewartshea/criblist/issues)
+        - Search [existing issues](https://github.com/ourcrib/criblist/issues)
           so we do not end up with two of the same.
-        - Check the [documentation](https://stewartshea.github.io/criblist/) in case
+        - Check the [documentation](https://www.criblist.ca/) in case
           it is a configuration question rather than a bug.
         - Report security problems through a
-          [private advisory](https://github.com/stewartshea/criblist/security/advisories/new),
+          [private advisory](https://github.com/ourcrib/criblist/security/advisories/new),
           **not** here.
 
   - type: dropdown

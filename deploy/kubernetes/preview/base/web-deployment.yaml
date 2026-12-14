@@ -25,7 +25,7 @@ spec:
           effect: NoSchedule
       containers:
         - name: web
-          image: ghcr.io/stewartshea/criblist/web:dev
+          image: ghcr.io/ourcrib/criblist/web:dev
           imagePullPolicy: IfNotPresent
           ports:
             - name: web

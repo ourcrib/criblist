@@ -110,7 +110,7 @@ internet. If you put it on a public hostname:
 
 ## Running beside CribTracker
 
-If you also run [CribTracker](https://github.com/stewartshea/cribtracker), give
+If you also run [CribTracker](https://github.com/ourcrib/cribtracker), give
 each its own hostname and point each at its own web port:
 
 ```text

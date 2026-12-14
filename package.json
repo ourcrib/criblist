@@ -28,10 +28,10 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/stewartshea/criblist.git"
+    "url": "git+https://github.com/ourcrib/criblist.git"
   },
   "bugs": {
-    "url": "https://github.com/stewartshea/criblist/issues"
+    "url": "https://github.com/ourcrib/criblist/issues"
   },
-  "homepage": "https://github.com/stewartshea/criblist#readme"
+  "homepage": "https://github.com/ourcrib/criblist#readme"
 }

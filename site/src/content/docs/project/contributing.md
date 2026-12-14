@@ -7,7 +7,7 @@ Contributions are welcome — issues, documentation, and code.
 
 ## Start with `AGENTS.md`
 
-The repository root has an [`AGENTS.md`](https://github.com/stewartshea/criblist/blob/main/AGENTS.md)
+The repository root has an [`AGENTS.md`](https://github.com/ourcrib/criblist/blob/main/AGENTS.md)
 that documents the design system, the two-list-view UX, the tenant boundary, and
 the visibility rule. Read it before writing code. It is short, and most of it
 exists because something was already got wrong once.
@@ -17,7 +17,7 @@ exists because something was already got wrong once.
 You need Node.js 22+ and Docker with Compose v2.
 
 ```bash
-git clone https://github.com/stewartshea/criblist.git
+git clone https://github.com/ourcrib/criblist.git
 cd criblist
 npm install          # installs the api and web workspaces, and arms the git hooks
 ./scripts/init-env.sh
@@ -139,7 +139,7 @@ git push origin v2026.12.07
 ```
 
 The `build-containers` workflow then publishes the images as
-`ghcr.io/stewartshea/criblist/{api,web}:v2026.12.07` (and moves `latest` to
+`ghcr.io/ourcrib/criblist/{api,web}:v2026.12.07` (and moves `latest` to
 them). A release is a statement that this commit is safe to run against someone
 else's household, so it is a deliberate act, not a schedule.
 
@@ -150,4 +150,4 @@ not read as a feature.
 ## Security
 
 Do not open a public issue for a vulnerability. Use a
-[private security advisory](https://github.com/stewartshea/criblist/security/advisories/new).
+[private security advisory](https://github.com/ourcrib/criblist/security/advisories/new).

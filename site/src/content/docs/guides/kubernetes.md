@@ -58,7 +58,7 @@ spec:
     spec:
       containers:
         - name: api
-          image: ghcr.io/stewartshea/criblist/api:v2026.12.07
+          image: ghcr.io/ourcrib/criblist/api:v2026.12.07
           ports:
             - containerPort: 3010
           env:
@@ -79,7 +79,7 @@ spec:
           livenessProbe:
             httpGet: { path: /health, port: 3010 }
         - name: web
-          image: ghcr.io/stewartshea/criblist/web:v2026.12.07
+          image: ghcr.io/ourcrib/criblist/web:v2026.12.07
           ports:
             - containerPort: 3011
           env:

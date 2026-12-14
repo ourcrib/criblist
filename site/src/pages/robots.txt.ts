@@ -22,7 +22,7 @@ const AI_AGENTS = [
 	'cohere-ai',
 ];
 
-const BODY = `# CribList — https://stewartshea.github.io/criblist
+const BODY = `# CribList — ${site || 'https://www.criblist.ca'}
 # Public documentation for a free, open source project. Crawlers and AI agents
 # are explicitly welcome; nothing here is private.
 

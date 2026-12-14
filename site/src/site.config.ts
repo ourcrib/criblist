@@ -5,17 +5,17 @@
  * inactive control rather than a dead link, so a half-configured deploy never
  * ships a 404 to a supporter.
  *
- * Docs *prose* still spells out `github.com/stewartshea/...` literally; those
+ * Docs *prose* still spells out `github.com/ourcrib/...` literally; those
  * are copy, not chrome, and are not wired through here.
  */
 
-export const REPO = 'stewartshea/criblist';
+export const REPO = 'ourcrib/criblist';
 export const REPO_URL = `https://github.com/${REPO}`;
 export const ISSUES_URL = `${REPO_URL}/issues`;
 export const NEW_ISSUE_URL = `${REPO_URL}/issues/new`;
 export const DISCUSSIONS_URL = `${REPO_URL}/discussions`;
 export const SECURITY_ADVISORY_URL = `${REPO_URL}/security/advisories/new`;
-export const IMAGES_URL = 'https://github.com/stewartshea/criblist/pkgs/container/criblist';
+export const IMAGES_URL = 'https://github.com/orgs/ourcrib/packages?repo_name=criblist';
 
 /**
  * CribList's sibling app. CribTracker is the care log (feeds, diapers, sleep,
@@ -23,7 +23,7 @@ export const IMAGES_URL = 'https://github.com/stewartshea/criblist/pkgs/containe
  * They share a design language and an encryption model and are built to run
  * side by side, so the site links across to it wherever that helps.
  */
-export const SIBLING_REPO = 'stewartshea/cribtracker';
+export const SIBLING_REPO = 'ourcrib/cribtracker';
 export const SIBLING_REPO_URL = `https://github.com/${SIBLING_REPO}`;
 export const SIBLING_SITE_URL = 'https://www.cribtracker.ca';
 
