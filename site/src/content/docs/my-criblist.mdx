@@ -1,88 +1,82 @@
 ---
 title: My CribList
-description: My CribList is the hosted version of CribList — the same open source code, run for you in Canada. Free to use.
+description: My CribList is the free hosted version of CribList, run for you in Canada — sign up with an email and password and start planning tonight.
 ---
 
 import { HOSTED_URL } from '../../site.config';
 
 <div class="ct-card ct-card--edge" style="margin:0 0 1.75rem">
 	<p style="margin:0">
-		<strong>My CribList is free to use.</strong> It is the
-		same <a href="https://github.com/ourcrib/criblist" rel="noopener">Apache-2.0</a>
-		codebase as a self-hosted install, running on hardware the project maintains
-		in Canada instead of yours. Nothing is withheld from it, and nothing is held
-		back from the self-hosted version either.
+		<strong>My CribList is free to use, with no paid tiers and no ads.</strong>
+		Sign up with an email and password and start sharing lists with your
+		household right away — hosted in Canada, with nothing to install or
+		maintain.
 	</p>
 </div>
 
 <p style="margin-bottom:2rem">
-	<a href={HOSTED_URL} rel="noopener"><strong>Open My CribList →</strong></a>
+	<a href={HOSTED_URL} rel="noopener"><strong>Open my.criblist.ca →</strong></a>
 </p>
 
 ## What it is
 
-Someone else's server running the software from this repository, **hosted in
-Canada** — your household's lists, boards, and tasks stay on Canadian hardware,
-under Canadian privacy law. That is the entire difference, and it is the whole
-point: it exists so that using CribList does not require running Docker,
-patching a host, or remembering to take a backup.
+CribList can be run on a home server by someone technical, or you can use **My
+CribList** at [my.criblist.ca](https://my.criblist.ca) where we run the server
+for you in **Canada**.
 
-Sign up at [my.criblist.ca](https://my.criblist.ca) with an email and a
-password. The only emails you will ever get are about your account or the
-rules your household sets — no marketing, ever. The details are in the
-[privacy policy](./privacy/).
+You get every feature in CribList — shared grocery lists, project boards,
+private lists, birthday wishlists, family calendars, templates, and optional
+morning email digests — without touching a server or remembering to run backups.
+Your household's lists stay on Canadian servers under Canadian privacy law, and
+the only emails you ever receive are account emails or the task digests you ask
+for yourself. See the [privacy policy](./privacy/) for the plain-English details.
 
-## What you give up
+## Getting started on My CribList
 
-Running it yourself is the better option when you can, and this page will not
-pretend otherwise:
+1. Open [my.criblist.ca](https://my.criblist.ca) and tap **Create an account**.
+2. Once signed in, use **My Private Space** for things only you should see and
+   **Family Shared Space** for lists the household shares.
+3. To bring in your partner or family, open **Settings → Family sharing**, enter
+   their email, and send them the invite link. *(Have them join from that link
+   rather than creating a separate family on their own.)*
 
-- **The data is on someone else's disk.** The operator holds it, and
-  backs it up on their schedule rather than yours.
-- **A household database is keyed by the host's master key.** You never see it,
-  so you cannot take an independent copy of the key — which is the one thing the
-  [self-hosting guide](./self-host/) insists you do. Backups and restores are
-  the operator's responsibility, not yours.
-- **It is a service, so it can go away.** A self-hosted install is on hardware
-  you control and has no expiry. My CribList is a favour, not a guarantee, and
-  it is run by one person in their evenings.
+For a tour of everyday features, head to the [User guide](./guides/user-guide/).
 
-:::caution[Do not treat My CribList as your only copy]
-My CribList is a convenience. If your household's lists matter to you, a
-self-hosted instance you control is the durable answer — see
-[Self-hosting →](./self-host/). The same export and restore endpoints exist in
-both, so you can move between them.
+## Honest trade-offs vs. running your own server
+
+We want you to know the difference plainly before you move your household in:
+
+- **We look after the server, which means your lists live on our hardware.**
+  Each family's database is stored separately and encrypted on disk, and we run
+  regular backups — but because we operate the server, you are trusting us as
+  the host. If you want a setup where nobody else on earth could ever open your
+  server, [running CribList yourself](./self-host/) is the way to get that.
+- **It is a community service run by one person.** My CribList is maintained in
+  the evenings as a free home for families who do not want to manage a server.
+- **You are never locked in.** At any time, you can open **Settings → Data →
+  Export family data** to save a copy of all your lists, boards, and tasks to
+  your own computer — or move them straight into a self-hosted CribList later.
+
+:::tip[Keep an occasional export]
+Even on My CribList, clicking **Export family data** under **Settings → Data**
+every so often gives you your own personal backup copy on your computer.
 :::
-
-## Is it really the same software?
-
-Yes. My CribList runs pinned releases of
-[ourcrib/criblist](https://github.com/ourcrib/criblist), and every
-feature listed in the [feature list](./features/) is present in both. There is
-no hosted build of CribList, no feature flag that only one side can see, and no
-separate codebase.
-
-If My CribList is ever ahead of or behind a release, that is a deployment lag,
-not a product difference. Each release pins the hosted instance to its tag.
 
 ## Supporting the project
 
-Using My CribList is free. If it is useful to you and you
-want to give something back, there is an optional way to do that alongside
-your account.
+My CribList is free, and no feature is ever held behind a paywall. If it saves
+your household headaches and you want to chip in toward hosting and evening
+maintenance, you can [sponsor the project on GitHub](https://github.com/sponsors/stewartshea)
+or [leave a one-time tip on Ko-fi](https://ko-fi.com/sheastewart0494). Nothing
+about your account changes if you never do.
 
-It is not a tier. It does not change what you can do, and nothing about your
-account changes if you never use it. The same options are open whether you
-self-host or not — see [Sponsor the project →](https://github.com/sponsors/stewartshea)
-for where the money goes and what it buys (maintainer time, and nothing else).
+## Where to go next
 
-## Other reasons to read this
-
-- **[Privacy policy →](./privacy/)** — what My CribList stores, where, and
-  every email it can send you.
-- **[Self-hosting →](./self-host/)** — the trade-offs in full, and the five
-  minutes it takes to run your own.
-- **[Security model →](./reference/security/)** — what is encrypted and what is
-  not, in either setup.
-- **[Backup & restore →](./guides/backup-and-restore/)** — the two halves, and
-  the one to test once.
+- **[User guide →](./guides/user-guide/)** — how lists, boards, My Day,
+  wishlists, and templates work day to day.
+- **[Calendars →](./guides/calendars/)** — bring Google, Outlook, and Apple
+  calendars into one family view.
+- **[Privacy policy →](./privacy/)** — what My CribList stores and every email
+  it can ever send.
+- **[Self-hosting →](./self-host/)** — if you ever decide to run your own server
+  at home instead.

@@ -1,225 +1,232 @@
 ---
 title: User guide
-description: Day-to-day use of CribList — signing in, lists and boards, smart views, private and shared spaces, themes, and settings.
+description: How to use CribList day to day — making lists and boards, planning your morning in My Day, keeping personal lists private, sharing wishlists, using templates, and inviting your family.
 ---
 
-This is the app walkthrough. [Features →](../features/) is what exists; this is
-what you do with it. If you have not run CribList yet, start with
-[Installation →](../getting-started/installation/) and
-[First run →](../getting-started/first-run/).
+Welcome to CribList! This guide walks through everyday use for you and your
+household — whether you signed up on **[My CribList](https://my.criblist.ca)**
+or opened a CribList address someone in your family set up at home.
 
-## Signing in
+*(Setting up your own Docker server? Head to [Self-hosting](../self-host/) and
+[Installation](../getting-started/installation/) instead — this guide stays
+focused on using the app.)*
 
-CribList serves the app on port **3011**. Open it and sign in with email and
-password.
+## Signing in or joining your family
 
-- **Create an account** is on the sign-in screen while registration is enabled.
-- An invited household member goes to the join link instead of registering.
+Open [my.criblist.ca](https://my.criblist.ca) (or your household's CribList
+link) and sign in with your email and password.
 
-:::caution[Registration is open by default]
-Anyone who can reach your instance can create an account until you turn
-registration off. Set `SIGNUP_ENABLED=false` once your household is in.
+- **Starting fresh?** Tap **Create an account** on the sign-in screen to set up
+  your household.
+- **Joining a partner or family member?** Ask them to invite you from
+  **Settings → Family sharing** first, then open the invite link they send you.
+  Joining through their link puts you in the *same* shared home rather than
+  creating a second separate household.
+
+:::tip[Put CribList on your phone's home screen]
+Open CribList in **Safari** on iPhone or **Chrome** on Android and choose
+**Add to Home Screen**. It opens full-screen in one tap like a native app.
 :::
 
-## The five pillars
+## Getting around
 
-On a phone, the bottom bar carries five destinations, each a full-size tap
-target:
+On a **phone**, the bar along the bottom gives you five one-tap shortcuts:
 
-```
-  My Day    Lists    Projects    Private    Shared
-```
-
-| Pillar | What it is |
+| Tab | What it opens |
 | --- | --- |
-| **My Day** | The handful of tasks you chose to focus on today, across every list. |
-| **Lists** | A quick picker over every list you can see, then the lists themselves. |
-| **Projects** | A quick picker over every project — the containers that group lists. |
-| **Private** | Your **My Private Space**: everything `private` that you own. |
-| **Shared** | The **Family Shared Space**: everything `family`. |
+| **My Day** | Today's weather, family calendar, suggested tasks, and what you picked for today. |
+| **Lists** | A quick picker for all of your checklists, private and shared. |
+| **Projects** | A quick picker for your multi-column project boards. |
+| **Starred** | Every item you marked with a `★`, across all lists. |
+| **Space** | Opens the full menu — Search, Inbox, Assigned to Me, Upcoming, Calendar, Templates, Activity, Recently deleted, and Settings. |
 
-On a desktop the same destinations live in the left sidebar, alongside the
-**Smart Views** below and the shared **Calendar** view.
+On a **computer or tablet**, that full menu sits open on the left side of the
+screen.
 
-## Smart Views
+## Private Space vs. Family Shared Space
 
-Smart Views cut across every list, so the thing you need surfaces without you
-searching for it. They are the same rows with one more rule, not a separate
-place to keep things.
+In the menu, your lists and projects are grouped under two headings:
 
-- **My Day** — add a task to My Day from its row or its drawer (the sun icon),
-  and it appears here regardless of which list it lives in.
-- **Starred** — the `★` items. One tap on the star on any row, no confirm.
-- **Inbox** — everything you quick-added that has not been filed into a list.
-  Triage it into a list, or work straight out of the Inbox.
-- **Assigned** — tasks assigned to you, pulled out of every shared list.
-- **Upcoming** — every task with a due date, soonest first.
+- **My Private Space** (lock icon) — **only you** can see these. Use it for
+  birthday gift ideas, personal errands, or notes to yourself. Nobody else in
+  your family can see them — not even the person who created the household.
+- **Family Shared Space** (people icon) — **everyone in your household** can
+  view, add to, and check off items here. Use it for groceries, chores, trips,
+  and home projects.
 
-## Lists and projects
+Quick thoughts added straight into **Inbox** start out private to you. Whenever
+you own a list, project, or task, you can switch it between **Private** and
+**Shared** from its settings or detail panel.
 
-A **list** is the unit that carries the `[ List | Board ]` view. A **project**
-is optional grouping (like a Trello board, or a folder) that a list can belong
-to. A list may also float free of any project.
+## Lists vs. Projects (and switching views)
 
-To create one, use the **+** next to **My Private Space** or **Family Shared
-Space**, or the **New** action in the sidebar. Pick:
+When you tap **+ New Private List / Project** or **+ New Shared List / Project**,
+you pick a starting style:
 
-- a **name**
-- an optional **icon** and **color** (a theme token, so it stays legible in
-  every preset)
-- **visibility** — **Private (only me)** or **Family shared**
+- **List** — opens as a fast checklist (great for *Groceries*, *Costco*, or
+  *Packing*).
+- **Project** — opens as a visual board with columns (great for *Moving House*,
+  *Backyard Project*, or *Holiday Gifts*).
 
-Creating defaults to **private**. You can flip a list you own between private
-and family at any time from its settings, and the badge always reflects what the
-API actually enforces.
+You are never stuck with your first choice: every list and every project has a
+**`[ List | Board ]`** switch at the top-right, and both views look at the exact
+same tasks.
 
-## Working in List view
+## Working in a List
 
-List view is the fast path. A list opens with a **quick-add box at the top**:
+Every list has a **quick-add box** pinned right at the top:
 
-1. Type a task title.
+1. Type an item (like `Buy milk`).
 2. Press **Enter**.
-3. Keep typing. The next task lands under it.
+3. Keep typing the next item — your cursor stays ready in the box.
 
-The row itself carries everything you need:
+On each item row:
 
-```
-☐   Buy milk                                  ★   ⏰ Tomorrow   2/5
-```
+- **Tap the circle on the left** to check it off. Finished items drop neatly
+  into the collapsed **Completed** drawer at the bottom so they stop cluttering
+  your active list.
+- **Tap the star (`★`) on the right** to highlight it in **Starred**.
+- **Sort or group** using the sort menu at the top — keep your manual order,
+  sort by due date, priority, or A–Z, or choose **Label** to group one shopping
+  list by store (*Costco*, *Hardware store*, *Supermarket*).
+- **Tap anywhere else on the row** to open its full details.
 
-- **Tap the checkbox** to complete the task — the row's primary action, sized to
-  hit without aiming.
-- **Tap the star** to add or remove it from Starred. Immediate, no confirm.
-- **Tap the due pill** to change the date.
-- **Tap the `2/5` pill** to open the checklist.
-- **Tap the row** to open the **task drawer** for notes, subtasks, labels,
-  assignee, due date, the move menu, and visibility.
+## Working on a Board
 
-Completed items never clutter the open list. They collect in a **Completed
-drawer** at the bottom, collapsed by default, with an inline **clear completed**.
+Flip **`[ List | Board ]`** to **Board** when tasks move through stages (*To do
+→ Doing → Done*, or *Ideas → Approved → Purchased*):
 
-## Working in Board view
+- **Move cards** by dragging them between columns on a computer, or use the
+  one-tap **Triage / Move** button on a card (which also lets you leave a quick
+  note explaining why it moved, like *Proposed → Rejected: out of stock*).
+- **Add cards straight to a column** using the **+ Add a card** button at the
+  bottom of any column.
+- **Reorder or insert columns** — drag a column by its grip handle, or tap a
+  column's **`⋮`** menu to **Move left**, **Move right**, or **Add column left /
+  right**.
+- **Special column types** — in a column's **`⋮`** menu, you can mark a column
+  as **Done** (cards dropped there are checked off automatically) or
+  **Rejected** (parks ideas you decided against without counting them as done).
+- **On a phone**, flip cleanly between columns one at a time from the column
+  picker at the top — no awkward sideways pinching.
 
-Flip the `[ List | Board ]` toggle and the same tasks appear as cards across
-columns. That is the whole trick — it is the same data, so a task you check off
-in one view is checked off in the other.
+## Planning your morning in My Day
 
-- **Drag a card** to another column to change its status. The move is saved in a
-  single transaction, and the board remembers that you were in Board view.
-- **Rearrange the columns** themselves — drag a column by its handle on
-  desktop, or open a column's menu (`⋮`) and **Move left** / **Move right**,
-  which works the same on a phone.
-- **Add a column** (for example **To do**, **Doing**, **Done**) and name it. The
-  menu on any column also lets you add a new one **to its left or right**, so a
-  stage that belongs earlier in the flow does not have to be dragged in from the
-  end.
-- **Label color bars** on a card come from theme tokens, so they read correctly
-  in all 16 presets.
-- A **checklist progress bar** and `2/5` count show subtask completion.
-- **Assignee avatar pills** show who each card belongs to.
-- The **column quick-add** at the foot of a column adds a card straight to that
-  column.
+**My Day** is a calm starting place each morning, and it resets cleanly the next
+day without deleting unfinished tasks from their home lists:
 
-On a phone the board never shrinks into an unusable mess — you get a
-single-column switcher or a full-width, snap-scrolling track.
+- **Quick-add at the top** — jot down anything on your mind right away.
+- **Today at a Glance** — shows today's family calendar events (and what is up
+  next) beside your local weather. Tap **Set location** once to search for your
+  city or town and choose **°F** or **°C**.
+- **Day Planner** — suggests open tasks from your lists that make sense today
+  (due soon, outdoor errands when the weather is nice, indoor tasks on rainy or
+  freezing days). Tap **+ Add** to pull one into My Day, or **×** to hide that
+  suggestion for the rest of today.
 
-## The task drawer
+You can also add any task to **My Day** directly from its detail panel.
 
-Everything about a task lives in one bottom drawer, opened from a row or a card.
-None of it is a separate page, and there is no second modal to learn.
+## Opening a task's details
 
-- **Title and notes** — free text.
-- **Subtasks** — the checklist that drives the `2/5` pill and the progress bar.
-  Add items, tick them off. (A task under a task is not supported; use a
-  subtask.)
-- **Due date** — feeds **Upcoming** and the soonest-first ordering. The picker
-  also shows a compact family availability hint for the day you choose — an
-  at-a-glance "everyone is free", or who is busy — so you can schedule around the
-  household.
-- **Labels** — pick from the list's label set, or create one.
-- **Assignee** — any member of the household.
-- **My Day** — add or remove it from today's focus.
-- **Move** — send the task to another list or project.
-- **Visibility** — flip between **Private to me** and **Shared**.
+Tap any row or board card to slide open its detail panel:
 
-## Private and shared, in practice
+- **Title & notes** — keep measurements, links, or reminders right on the task.
+- **Checklist (subtasks)** — add smaller steps under the task; their progress
+  shows up as `2/5` on the row and a progress bar on board cards.
+- **Due date & family availability** — pick a due date and see right underneath
+  whether the family calendar is clear that day (or expand **Check family
+  availability** to tap an open date on a mini-calendar).
+- **Labels** — add colour tags, or use `group:value` labels like `for:Mom` and
+  `store:Target` to filter busy boards with the label bar at the top.
+- **Custom fields** — fill in extra fields enabled for that list (such as
+  *Cost*, *Store*, *Size*, or *Product Link*).
+- **Assignee & Priority** — assign a task to someone in the household (so it
+  shows up in their **Assigned to Me** view) and mark low, normal, high, or
+  urgent priority.
+- **Comments** — leave updates or decision notes at the bottom of the panel.
 
-The space model is mirrored in the UI so you can reason about it at a glance:
+## Adding custom fields (like Cost or Store)
 
-- A **lock** icon means **only you**. A **people** icon means **the whole
-  household**.
-- New things are **private by default**. Sharing is a deliberate tap.
-- A **private** item is invisible to other members **in the API**, not merely
-  hidden on their screen. Even an owner cannot see it through the normal app.
+Want prices on a gift board without cluttering your grocery list?
 
-:::tip[Who can do what]
-**Any member** can create and manage their own lists and anything in the shared
-space. **Owners and admins** can invite people and export or restore the
-household's data. Admin roles govern the household; visibility governs content.
-:::
+1. Open **Settings → Custom task fields**.
+2. Pick one of the starter options (**Cost**, **Product Link**, **Store**,
+   **Size**) or create your own (`Text`, `Number`, `Currency`, `URL`, `Date`, or
+   `Checkbox`), and choose whether the field is **Family** or **Private**.
+3. Open the specific list or project that needs it, open its settings, and tick
+   the field on. *(Lists with a **Currency** field automatically show column and
+   board spending totals in Board view!)*
 
-## Working offline
+## Sharing a public wishlist or gift registry
 
-A quick-add or a check-off made without a connection is held on the device and
-sent when the app next talks to the server. The queue flushes when the app
-mounts and every 60 seconds, and is capped to the most recent 200 entries. You
-will see a toast when it syncs.
+You can share any list — a birthday wishlist, holiday gift list, or baby
+registry — with friends and relatives who do not have a CribList account:
 
-## Themes
+1. Open the list and tap **Share** (or choose **Share wishlist** in the list
+   menu).
+2. Turn on the public link, add an optional welcome note at the top for guests,
+   and copy the link to text or email out.
+3. Guests open the link in their browser with no login and tap **Claim** (*"I
+   got this"*) so nobody buys duplicates. They can optionally leave their name
+   and a private note to themselves, and unclaim from the same browser if plans
+   change.
+4. **Keeping it a surprise for yourself?** Turn on **Hide claims from me**
+   (Surprise mode). Guests still see what has already been claimed, while your
+   own view inside CribList hides who claimed what!
 
-The palette button in the header opens the **theme picker**. CribList ships
-**8 palettes × light and dark = 16 presets**, plus a **custom theme editor** for
-when none of them is quite right:
+Lists with an active link show a **Public** badge in your sidebar so you can
+turn the link off as soon as the occasion passes.
 
-**Crib** (the default), **Forest**, **Sage**, **Slate**, **Espresso**,
-**Terracotta**, **Ocean**, and **Blush**.
+## Using templates
 
-Your choice is applied before the page renders, so there is no flash of the
-default palette on load.
+Open **Templates** in the sidebar to skip setting up recurring projects from
+scratch:
 
-## Calendars
+- Browse **12 built-in templates** (seasonal home upkeep, road-trip packing,
+  weekly reset, hosting guests, moving house, holiday gift planning, and baby
+  registries) and tap **Use template** to create your own copy. If a template
+  includes relative due dates, pick a start or trip date and CribList fills the
+  dates in for you.
+- Have a packing list or routine your family loves? Open that list's menu and
+  choose **Save as template** so you can stamp out a fresh, unchecked copy next
+  time.
 
-CribList can pull the household's external calendars in and push due tasks back
-out, using standard ICS links — no OAuth setup and nothing to register with
-Google or Microsoft. Set a **household timezone**, connect an inbound `.ics` /
-`webcal://` feed (Google, Hotmail / Outlook.com, Apple iCloud, Nextcloud, school
-or sports schedules), and optionally generate a revocable link so CribList's due
-tasks appear in your own calendar.
+## Recovery, offline use & themes
 
-Each feed has a **share mode** — **Private**, **Busy only**, or **Family** — so a
-work calendar can contribute free/busy times without exposing its event titles.
-Your secret feed URL is encrypted at rest and never shown to other household
-members. The shared **Calendar** view (Month, Week, or Agenda) and the due-date
-picker's availability hints both read from these feeds, so you can find a free
-day and schedule a task on it in one place.
+- **Recently deleted & Archive** — deleting a list or project moves it into
+  **Recently deleted** in the sidebar (kept for 7 days by default before
+  permanent removal) so a stray tap is easy to undo. Done with a seasonal or
+  remodel board you want to keep for reference? **Archive** tucks it away
+  permanently without deleting it.
+- **Activity** — open **Activity** in the sidebar to see a chronological history
+  of what changed across your workspace.
+- **Working without internet** — add tasks or check off items when you lose
+  service; CribList saves them on your device and syncs automatically once you
+  are back online (or tap **Sync now** under **Settings → Offline changes**).
+- **Themes** — tap the palette icon in the top bar (or open **Settings →
+  Appearance**) to pick from eight colour themes in light or dark mode, or build
+  your own custom palette.
 
-See [Calendars →](./calendars/) for the step-by-step setup.
+## Settings overview
 
-## Settings
+Open **Settings** from the sidebar to manage:
 
-**Settings** is grouped a few ways:
+- **Account & Appearance** — your profile, family code, and colour theme.
+- **Custom task fields** — create reusable fields like *Cost* or *Store*.
+- **Family sharing** — invite household members and manage pending invitations.
+- **Agent & MCP access** — optional personal keys if you want to connect your
+  own AI assistant (such as Claude or Cursor) to read lists or add tasks.
+- **Calendars** — set your household timezone, connect external calendars, or
+  subscribe to CribList due dates (see [Calendars →](./calendars/)).
+- **Weather** — set your town or city and **°F / °C** unit for **My Day**.
+- **Email notifications** — turn on optional daily morning or weekly planning
+  email digests in your household's timezone, pick which tasks to include, or
+  send yourself a preview email.
+- **Data** — export a copy of your family's lists and tasks to your computer
+  (and, for family owners and admins, restore from a backup file).
 
-- **Profile** — your name and account.
-- **Family sharing** — invite people, see members and roles, and copy the family
-  code.
-- **Agents** — mint and revoke the MCP tokens an AI agent uses.
-- **Data** — export a backup, restore from one.
+## Need a hand?
 
-## Agent access (MCP)
-
-**Settings → Agents** mints an opaque token an AI agent uses to read your lists
-and add tasks over the **Model Context Protocol**. A token is shown **once** —
-CribList stores only its hash — can be labelled, and is **revoked** at any time,
-with access ending at the next request. The panel also produces a ready-to-paste
-MCP config. Only an owner or admin can create or revoke a token, and CribList
-runs no model of its own.
-
-See [Agent access (MCP) →](../reference/agent-access/) for the endpoint and the
-full tool list.
-
-## Getting help
-
-Something wrong, or a question the docs do not answer?
-[Open an issue](https://github.com/ourcrib/criblist/issues) or ask in the
-[Discord](https://discord.gg/3jHqNgrxWF) — an issue on the tracker is the fastest
-route to a fix.
+Spot a bug or have a question? Tap **Report an issue** in the sidebar to jump
+into the [community Discord](https://discord.gg/3jHqNgrxWF), or
+[open an issue on GitHub](https://github.com/ourcrib/criblist/issues).

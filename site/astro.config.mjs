@@ -96,18 +96,23 @@ export default defineConfig({
 					items: [
 						{ label: 'Overview', slug: 'index' },
 						{ label: 'Features', slug: 'features' },
-						{ label: 'Self-hosting', slug: 'self-host' },
 						{ label: 'My CribList (hosted)', slug: 'my-criblist' },
-						{ label: 'Privacy policy', slug: 'privacy' },
-						{ label: 'Installation', slug: 'getting-started/installation' },
-						{ label: 'First run', slug: 'getting-started/first-run' },
+						{ label: "What's new", slug: 'whats-new' },
 					],
 				},
 				{
-					label: 'Guides',
+					label: 'Using CribList',
 					items: [
 						{ label: 'User guide', slug: 'guides/user-guide' },
 						{ label: 'Calendars', slug: 'guides/calendars' },
+					],
+				},
+				{
+					label: 'Self-hosting',
+					items: [
+						{ label: 'Why self-host', slug: 'self-host' },
+						{ label: 'Installation', slug: 'getting-started/installation' },
+						{ label: 'First server setup', slug: 'getting-started/first-run' },
 						{ label: 'Backup & restore', slug: 'guides/backup-and-restore' },
 						{ label: 'Reverse proxy & TLS', slug: 'guides/reverse-proxy-and-tls' },
 						{ label: 'Kubernetes', slug: 'guides/kubernetes' },
@@ -127,8 +132,8 @@ export default defineConfig({
 					label: 'Project',
 					items: [
 						{ label: 'Roadmap', slug: 'project/roadmap' },
-						{ label: "What's new", slug: 'whats-new' },
 						{ label: 'Contributing', slug: 'project/contributing' },
+						{ label: 'Privacy policy', slug: 'privacy' },
 					],
 				},
 				{

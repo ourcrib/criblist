@@ -8,7 +8,7 @@ hero:
 ---
 
 import mascot from '../../assets/mascot.svg';
-import { HOSTED_URL, withBase } from '../../site.config';
+import { HOSTED_URL, SIBLING_SITE_URL, withBase } from '../../site.config';
 import FeatureCarousel from '../../components/FeatureCarousel.astro';
 import ReleaseFeed from '../../components/ReleaseFeed.astro';
 
@@ -17,112 +17,115 @@ import ReleaseFeed from '../../components/ReleaseFeed.astro';
 </div>
 
 <p class="ct-webapp" role="note">
-	<span class="ct-webapp__badge">Free &amp; open source</span>
-	Start with <strong>My CribList</strong>, hosted in Canada, or run it on your
-	own hardware. Nothing phones home by default.
+	<span class="ct-webapp__badge">Free &amp; ad-free</span>
+	Sign up on <strong>My CribList</strong>, hosted in Canada, or run it on your
+	own home server. No ads, no tracking, and no paid tiers.
 </p>
 
 <FeatureCarousel />
 
-## One app, two ways to work
+## One app, two ways to plan
 
-Most list apps make you choose: fast and flat, or structured and heavy.
-CribList gives you both, on the same data, with one compact toggle.
+Most list apps force a choice: a plain checklist that falls apart on bigger
+projects, or a heavy work tool nobody wants to open in the grocery aisle.
+CribList gives you both, on the same list, with one tap to switch.
 
 <div class="ct-features not-content">
 	<div class="ct-feature">
-		<h3>Fast everyday lists</h3>
-		<p>Jot down groceries, errands, and reminders in seconds from the pinned quick-add bar. Check items off with one tap, star what matters today, and keep finished items tucked neatly out of sight.</p>
+		<h3>Quick everyday lists</h3>
+		<p>Jot down groceries, errands, and packing items in seconds from the box at the top. Check things off with one tap, star what matters today, and keep finished items tucked out of the way.</p>
 	</div>
 	<div class="ct-feature">
 		<h3>Visual project boards</h3>
-		<p>When a list grows into a bigger home project — like a remodel, move, or trip — switch to columns you drag cards across, with labels, due dates, checklists, and assignees.</p>
+		<p>When a list grows into a bigger home project — a move, a remodel, or a family trip — switch to columns you can drag cards across, with labels, due dates, checklists, and who is handling what.</p>
 	</div>
 	<div class="ct-feature">
 		<h3>Private &amp; shared spaces</h3>
-		<p>Keep gift ideas and personal errands <code>private</code> (only you) while sharing groceries, chores, and projects with your <code>family</code>. Privacy is enforced in the API, not just hidden in the UI.</p>
+		<p>Keep gift ideas and personal errands in your own private space while sharing groceries, chores, and trips with the family. Nobody else at home can open your private lists.</p>
 	</div>
 </div>
 
-## Built for a household, not a team
+## Built for home life, not a work team
 
-- **Smart Views** — **My Day**, **Starred**, **Inbox**, **Assigned**, and **Upcoming**, cut across every list so the thing you need is one tap away.
-- **Private ↔ Family spaces** — a lock says "only me", a people icon says "everyone", and the badge always tells the truth about what the API enforces.
-- **Themes** — 8 palettes × light/dark = **16 presets**, plus a custom theme editor, so it looks like yours.
-- **Works offline** — a quick-add made in a basement or a parking garage is queued and replayed when you are back.
-- **Share with a partner** — invite the rest of the household; owner, admin, and member roles, same as CribTracker.
-- **Bring an agent** — an optional **MCP server** lets an AI agent you run read your lists and add tasks, opening only your family's data.
+- **Start your morning in My Day** — see today's weather and family calendar right above the handful of tasks you want to get done, with helpful suggestions for what fits your day.
+- **Keep surprises secret** — a lock icon means *only me*; a people icon means *shared with the house*. Even the person who created your family account cannot peek at your private lists.
+- **Share wishlists with friends and grandparents** — send a birthday list or baby registry link anyone can open in their browser with no account to create. Guests claim gifts so nobody buys duplicates, and Surprise mode hides who bought what from you.
+- **Bring everyone's calendars together** — connect Google, Outlook, Apple, school, or sports calendars so the whole household can spot open days before picking a due date.
+- **Works even without signal** — add items in a basement, on the subway, or in a store dead zone. Everything saves on your phone and syncs once your connection returns.
+- **Make it feel like yours** — pick from eight warm colour themes in light or dark mode, or choose your own colours.
 
-See the full [feature list →](features/).
+See everything in the [full feature tour →](features/).
 
-## Quick start
+## Two ways to use CribList
 
-```bash
-git clone https://github.com/ourcrib/criblist.git
-cd criblist
-./scripts/init-env.sh   # writes .env with freshly generated secrets
-docker compose up -d
-```
-
-Then open **[http://localhost:3011](http://localhost:3011)** for the web client
-(the API health check is on
-[http://localhost:3010/health](http://localhost:3010/health)). Full detail is in
-[Installation →](getting-started/installation/), and
-[First run →](getting-started/first-run/) walks you from a fresh instance to a
-shared household list.
-
-:::caution[Back up the master key first]
-Every family's database is encrypted with a key derived from
-`CRIBLIST_MASTER_KEY`. It cannot be recovered and cannot be rotated — lose it
-and the data is gone. Get it out of the server and into a password manager
-before you store anything real.
-:::
-
-## Two ways to run it
-
-Same software, same features. Pick whichever fits your household.
+Both options give you the exact same app and every feature, for free.
 
 <div class="ct-options">
 	<div class="ct-option">
-		<h3>Run it yourself</h3>
-		<p>
-			<strong>Free, on your own hardware.</strong> Five minutes with Docker
-			and your lists never leave the house. No external account, no uploads,
-			no one else involved.
-		</p>
-		<p><a href={withBase('self-host/')}>How self-hosting works →</a></p>
-	</div>
-	<div class="ct-option">
 		<h3>My CribList <span class="ct-option-tag">hosted in Canada</span></h3>
 		<p>
-			<strong>Free, for anyone who just wants to use it.</strong> Sign up with
-			an email and a password and start your first list tonight. Your data
-			stays in Canada, and the only emails you get are about your account or
-			the rules your household sets.
+			<strong>Ready tonight — nothing to install.</strong> Sign up with an
+			email and password and make your first list in a minute. Your family's
+			data stays in Canada, with zero marketing emails and zero ads.
 		</p>
-		<p><a href={withBase('my-criblist/')}>About My CribList →</a> · <a href={HOSTED_URL} rel="noopener">my.criblist.ca →</a> · <a href={withBase('privacy/')}>Privacy policy →</a></p>
+		<p><a href={HOSTED_URL} rel="noopener"><strong>Sign up at my.criblist.ca →</strong></a> · <a href={withBase('my-criblist/')}>How it works →</a></p>
+	</div>
+	<div class="ct-option">
+		<h3>Run it yourself</h3>
+		<p>
+			<strong>On your own home server.</strong> If you already run Docker at
+			home, you can host CribList for your family in about five minutes so
+			your lists never leave your own hardware.
+		</p>
+		<p><a href={withBase('self-host/')}>Self-hosting overview →</a> · <a href={withBase('getting-started/installation/')}>Install guide →</a></p>
 	</div>
 </div>
 
+## Quick start
+
+Using **My CribList** (or a link someone in your family already set up)? You can
+be up and running in two minutes:
+
+1. **Create your account — or open your invite link.** Head to
+   [my.criblist.ca](https://my.criblist.ca) and sign up with your email and a
+   password. *(If a partner or family member invited you to their household, open
+   their invite link instead so you land right in the same family space.)*
+2. **Make your first list.** Pick **+ New Shared List / Project** for something
+   the house shares (like *Groceries*), or **+ New Private List / Project** just
+   for you. Type an item in the box at the top and press **Enter** to keep adding
+   more.
+3. **Invite the rest of the household.** Open **Settings → Family sharing**,
+   type their email address, and send them the invite link. They will see your
+   shared family lists right away, while your private lists stay yours alone.
+4. **Add it to your phone's home screen.** Open CribList in Safari (iPhone) or
+   Chrome (Android) and tap **Share → Add to Home Screen** so it opens in one tap
+   like a regular app.
+
+Want a walkthrough of boards, wishlists, templates, and calendars? Read the
+[User guide →](guides/user-guide/).
+
+:::note[Setting up your own server instead?]
+If you are deploying CribList with Docker for your household, jump straight to
+[Installation →](getting-started/installation/) and
+[First server setup →](getting-started/first-run/).
+:::
+
 <p class="ct-webapp" role="note">
 	<span class="ct-webapp__badge">Sibling app</span>
-	CribList runs beside <strong>CribTracker</strong>, the family &amp; home care
-	log — same design language, same encryption model, one host (CribList on
-	<strong>3010/3011</strong>, CribTracker on <strong>3000/3001</strong>).
-	<a href="https://github.com/ourcrib/cribtracker" rel="noopener">CribTracker on GitHub →</a>
+	CribList pairs with <strong>CribTracker</strong>, our family &amp; home care
+	log for baby feeds, sleep, household supplies, and home maintenance.
+	<a href={SIBLING_SITE_URL} rel="noopener">Explore CribTracker →</a>
 </p>
 
 ## What's new
 
-The latest release, pulled from the project's
-[GitHub releases](https://github.com/ourcrib/criblist/releases) when this
-page builds — so it never goes stale.
+Recent updates, pulled automatically as new versions ship:
 
 <ReleaseFeed limit={1} compact />
 
 ## Help it keep going
 
-CribList is maintained in one person's evenings, alongside its sibling app. Two small things actually help:
+CribList is built and maintained in one person's evenings, alongside CribTracker. Two small things help keep it going:
 
-- [Contribute](./project/contributing/) a bug report, a fix, or a doc
-- [Sponsor the project](https://github.com/sponsors/stewartshea) — monthly, or [a one-time tip on Ko-fi](https://ko-fi.com/sheastewart0494)
+- [Report a bug or suggest an idea](./project/contributing/)
+- [Support the project on GitHub Sponsors](https://github.com/sponsors/stewartshea) or [leave a tip on Ko-fi](https://ko-fi.com/sheastewart0494)

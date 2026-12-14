@@ -1,234 +1,168 @@
 ---
 title: Calendars
-description: Pull the family's calendars into CribList and push due tasks back out — standard ICS in and out, no OAuth app setup, and secret URLs encrypted at rest.
+description: Bring Google, Outlook, Apple, and school calendars onto one shared family calendar in CribList, and see CribList due dates in your own calendar app.
 head:
   - tag: script
     attrs:
       type: application/ld+json
     content: |
       {"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
-        {"@type":"Question","name":"How does CribList sync calendars without OAuth?","acceptedAnswer":{"@type":"Answer","text":"With standard ICS feeds, in and out. You paste a secret .ics or webcal:// URL to pull events into CribList, and CribList hands you a revocable .ics link you subscribe to for due tasks. There is no Google or Microsoft app to register and no cloud console setup."}},
-        {"@type":"Question","name":"Can other family members see my calendar's details?","acceptedAnswer":{"@type":"Answer","text":"Only if you choose to share them. Private is invisible to everyone else, Busy only shows other members the free or busy times with titles, locations, and descriptions stripped, and Family shows full details. Your secret ICS URL is encrypted at rest and is never shown to other household members."}},
-        {"@type":"Question","name":"How current is the calendar?","acceptedAnswer":{"@type":"Answer","text":"CribList refreshes inbound feeds every 15 minutes and on demand with the Sync button. Your external calendar app polls CribList's outbound feed on its own schedule, often every 12 to 24 hours, so a new task can take that long to appear in Google Calendar or Outlook.com."}}
+        {"@type":"Question","name":"How do I connect my Google, Outlook, or Apple calendar to CribList?","acceptedAnswer":{"@type":"Answer","text":"Copy your calendar's secret iCal (.ics or webcal://) address from Google Calendar, Outlook.com, or Apple iCloud and paste it under Settings, Calendars in CribList. There are no external accounts to link."}},
+        {"@type":"Question","name":"Can other family members see my work calendar's meeting titles?","acceptedAnswer":{"@type":"Answer","text":"Only if you choose Family sharing. Pick Busy only for a work calendar and your household sees when you are busy so you can plan around it, while meeting titles, locations, and descriptions stay completely hidden. Pick Private if only you should see the calendar."}},
+        {"@type":"Question","name":"How often do calendars refresh?","acceptedAnswer":{"@type":"Answer","text":"CribList refreshes connected calendars every 15 minutes and whenever you tap Sync. If you subscribe to CribList due dates inside Google Calendar or Outlook.com, those apps check for updates on their own schedule, usually every 12 to 24 hours."}}
       ]}
 ---
 
-Households rarely share one calendar app. One person lives in Google Calendar,
-another in Hotmail / Outlook.com, the kids' school and sports schedules arrive as
-iCloud or webcal feeds, and work calendars are best kept out of the family
-altogether. CribList meets all of that with plain **iCalendar (`.ics`)**
-subscriptions — the same standard every calendar app already speaks.
+Households rarely live in one calendar app. One person uses Google Calendar,
+another uses Hotmail / Outlook.com, school and sports schedules arrive as Apple
+or webcal links, and work meetings are best kept out of the family calendar's
+details.
 
-Calendar sync in CribList runs in **two directions**, and both use standard ICS
-feeds:
+CribList connects all of them using standard calendar links (`.ics` or
+`webcal://`) — no Google or Microsoft sign-in prompts, and full control over
+how much detail the rest of the house sees.
 
-- **Inbound** — paste a calendar's secret `.ics` / `webcal://` URL and its events
-  appear on CribList's shared **Calendar** view, next to everyone's due tasks.
-- **Outbound** — generate a secret, revocable `.ics` link for the tasks due in
-  your lists, and subscribe to it from Google Calendar, Outlook.com, or Apple
-  Calendar so due dates show up where you already look.
+Calendar sharing works in **both directions** under **Settings → Calendars**:
 
-There is **no OAuth app to register, no cloud console setup, and no external
-service in the middle**. Everything you connect is stored inside your family's
-own encrypted (SQLCipher) database, and the secret URLs you paste are encrypted
-at rest and only ever shown back to you.
+- **Bring calendars into CribList** — paste a calendar link so its events show
+  up on CribList's **Calendar** page and morning **My Day** summary alongside
+  everyone's due tasks.
+- **Send CribList due dates to your calendar app** — create a personal link you
+  can add to Google, Outlook, or Apple Calendar so tasks with due dates show up
+  where you already check your schedule.
 
-:::note[Events are read-only]
-Pulling a calendar in only reads it. CribList never creates, edits, or deletes
-events in your external calendars, and you cannot edit an inbound event from
-CribList. Outbound subscriptions are one-way too: CribList publishes due tasks,
-your calendar app polls them.
+:::note[External calendars stay read-only]
+CribList only *reads* your connected calendars — it never edits or deletes
+events in Google, Outlook, or Apple Calendar. To change an external event, edit
+it in the calendar app it came from.
 :::
-
-Everything below lives under **Settings → Calendars**.
 
 ## Step 1: Set your household timezone
 
-Set the household timezone first — it decides which calendar day a timed event
-lands on for the whole family.
+Set your household timezone first so timed events land on the right day for
+everyone at home:
 
 1. Open **Settings → Calendars**.
-2. Under **Household Timezone**, pick your IANA timezone (for example
-   `America/Toronto`), or press **Use browser timezone** to fill it in.
-3. Save.
+2. Under **Household timezone**, choose your timezone (for example
+   `America/Toronto`), or tap **Use my browser timezone** to fill it in
+   automatically.
+3. Tap **Save**.
 
-All-day events keep their own date with no timezone shift. Timed events are
-converted into this timezone when CribList decides which days they fall on, so
-the calendar view matches the wall clock the household actually lives on.
+## Step 2: Connect your calendars to CribList
 
-## Step 2: Pull family calendars into CribList (inbound ICS)
-
-Add each external calendar as its own feed so you can name it, color it, and
-choose who sees what. You need that calendar's **secret ICS URL**, which is a
-one-line link the provider generates. It is private to you — anyone with the link
-can read that calendar — so treat it like a password.
+You can add each calendar separately so you can name it, pick a dot colour, and
+choose who at home can see its details. Treat a calendar's secret link like a
+password — anyone holding that link can read that calendar, which is why
+CribList stores it encrypted and never shows your link to other family members.
 
 ### Google Calendar
 
-1. Open Google Calendar on the web and find the calendar under **My calendars**.
-2. Hover it, click the **⋮** menu, and choose **Settings and sharing**.
-3. Scroll to **Integrate calendar**.
-4. Copy the **Secret address in iCal format** — a URL ending in `.ics`.
-5. In CribList, under **Connected Calendars**, paste it into **ICS / webcal URL**,
-   give the calendar a name and a color, pick a **Share mode**, and press
-   **Add calendar**.
+1. Open Google Calendar on a computer and find the calendar under **My
+   calendars** on the left.
+2. Hover over it, click **`⋮`**, and choose **Settings and sharing**.
+3. Scroll down to **Integrate calendar**.
+4. Copy **Secret address in iCal format** (a link ending in `.ics`).
+5. In CribList (**Settings → Calendars → Connected calendars**), enter a name,
+   paste the link, pick a colour and sharing level, and tap **Add calendar**.
 
 ### Hotmail / Outlook.com
 
 1. Open Outlook.com and go to **Settings → Calendar → Shared calendars**.
-2. Under **Publish a calendar**, choose the calendar and a permission level
-   (free/busy or full details), then press **Publish**.
-3. Copy the **ICS** link it produces.
-4. Paste it into **ICS / webcal URL** in CribList and add the calendar.
+2. Under **Publish a calendar**, choose your calendar and permission level, then
+   click **Publish**.
+3. Copy the **ICS** link shown.
+4. Paste that link into CribList under **Connected calendars** and tap **Add
+   calendar**.
 
-:::caution[Some employer-managed Microsoft 365 accounts block publishing]
-ICS publishing must be enabled by your organisation's admin. On a managed work
-or school Microsoft 365 account, the **Publish** controls may be missing or the
-link may not work. If so, use a personal account or ask your admin — CribList
-cannot publish on the provider's behalf, and this is the one case where a work
-calendar genuinely may not be shippable.
+:::caution[Work or school Microsoft 365 accounts]
+Some employers turn off calendar link publishing on company Microsoft 365
+accounts. If the **Publish** section is missing in your work Outlook, your IT
+admin has disabled external calendar links — CribList cannot bypass that.
 :::
 
 ### Apple iCloud / Calendar
 
-1. On a Mac, open **Calendar**, select the calendar, and choose
-   **Share Calendar**. On iCloud.com, use the share control next to the calendar.
-2. Turn on **Public Calendar** and copy the link it shows (a `webcal://` URL).
-3. Paste that link into **ICS / webcal URL** in CribList and add the calendar.
+1. On a Mac, open **Calendar**, right-click the calendar, and choose **Share
+   Calendar…** (or on iCloud.com, click the share icon beside the calendar).
+2. Tick **Public Calendar** and copy the `webcal://` link shown.
+3. Paste that `webcal://` link straight into CribList and tap **Add calendar**.
 
-CribList accepts `webcal://` links directly and rewrites them to `https://`
-behind the scenes, so you can paste exactly what iCloud gives you.
+### School, sports, Nextcloud & Fastmail feeds
 
-### Nextcloud, Fastmail, school & sports feeds
+Any schedule link ending in `.ics` or starting with `webcal://` works the exact
+same way — paste it in, name it (like *Soccer schedule* or *School calendar*),
+and tap **Add calendar**.
 
-Anything that publishes a standard `.ics` or `webcal://` subscription URL works
-the same way: paste it into **ICS / webcal URL**. That covers Nextcloud and
-Radicale, Fastmail, and the public schedule feeds schools and sports clubs hand
-out. Self-hosters serving a calendar on a LAN should see
-[Self-hosting options](#self-hosting-options) below.
+## Choosing what your family can see
 
-## Privacy & share modes
+Each calendar you connect has its own sharing setting, and you can change it at
+any time:
 
-When you add a feed, its **Share mode** decides what other household members can
-see. You always see your own feeds in full, including the secret URL.
-
-| Share mode | Who sees what |
+| Setting | What the rest of the household sees |
 | --- | --- |
-| **Private** | Only you. The feed, its events, and its availability counts are completely invisible to everyone else. |
-| **Busy only** (recommended for work calendars) | Other members see the times, the owner, and a color, but every title reads **Busy** and locations and descriptions are stripped. The original text never leaves the API. |
-| **Family** | The whole household sees full event details — title, time, location, and description. |
+| **Busy only — show free/busy times** *(great for work calendars)* | Family members see *when* you are busy (and your calendar's colour), but every event simply says **Busy** with locations and notes stripped out before leaving the server. |
+| **Shared with family — full details** | Everyone in the household sees event titles, times, locations, and descriptions. |
+| **Private — only me** | Completely invisible to everyone else at home — only you see its events. |
 
-**Busy only** is the right default for a work calendar: your family sees when you
-are tied up and can pick a free evening, without your meeting titles being
-shared. The redaction happens in the API, so the details are never sent to a
-member's device in the first place.
+Only you can edit or remove a calendar you connected.
 
-Two guarantees hold for every mode:
+## Step 3: See CribList due dates in Google, Outlook, or Apple Calendar
 
-- **Your secret ICS URL is encrypted at rest** inside the family's SQLCipher
-  database, and it is **only ever returned to you** — other household members
-  always receive a feed they can see with no URL attached. It is never written to
-  logs, even when a sync fails.
-- **Only you can change or remove your feed.** Other members can trigger a
-  refresh, but nothing else.
+Want tasks with due dates to show up in your phone's default calendar app?
 
-## Step 3: Sync CribList due tasks into your calendar app (outbound ICS)
+1. Open **Settings → Calendars** and scroll down to **Sync CribList tasks to
+   external calendars**.
+2. Add an optional label (like *Phone calendar*) and pick which tasks to include:
+   - **All my visible tasks** — both shared family tasks and your own private
+     tasks.
+   - **Family shared tasks only** — shared household tasks only.
+   - **Assigned to me** — only tasks with your name on them.
+3. Optionally tick **Include completed tasks**, then tap **Create subscription
+   link**.
+4. Copy the link right away — it is shown once for your security. (If you ever
+   lose it or want to turn it off, tap **Revoke** and make a fresh one.)
 
-This is the other direction: CribList publishes the tasks that have a due date,
-and your calendar app subscribes to them.
+Then subscribe in your calendar app:
 
-1. Open **Settings → Calendars** and find
-   **Sync CribList tasks to external calendars**.
-2. Give the link an optional **label**.
-3. Choose a **scope**:
-   - **All my visible tasks** — every task you can see with a due date, private
-     and family alike.
-   - **Family shared tasks only** — just the household's shared tasks.
-   - **Assigned to me** — only tasks assigned to you.
-4. Optionally tick **Include completed tasks**.
-5. Press **Create subscription link**.
+- **Google Calendar (web):** Next to **Other calendars**, click **+ → From
+  URL** and paste the link.
+- **Outlook.com:** **Add calendar → Subscribe from web**, paste the link, name
+  it, and save.
+- **Apple Calendar:** On Mac, **File → New Calendar Subscription…**. On iPhone
+  or iPad, **Settings → Apps → Calendar → Calendar Accounts → Add Account →
+  Other → Add Subscribed Calendar**.
 
-CribList shows the full URL **once** — it looks like this:
+Due tasks appear as all-day reminders marked *Free*, so they will not block out
+your workday availability.
 
-```
-https://<your-host>/api/cal/cl_cal_….ics
-```
+## Using the Calendar page & availability hints
 
-Copy it and subscribe from your calendar app. CribList stores only a hash of the
-token, so this is the only time the link is shown; **Revoke** it at any time and
-that subscription stops working at the next request.
+Open **Calendar** from the sidebar (or from **My Day**) to plan around everyone's
+week:
 
-### Google Calendar
+- **Month, Week, or Agenda** — switch views at the top depending on whether you
+  are scanning the whole month or reading one busy week in order.
+- **Open days** — flip on **Open days** to highlight dates where nobody in the
+  house has anything scheduled — the easiest way to pick a weekend for a home
+  project or dinner with friends.
+- **Add a task right onto a date** — click or tap any day and use the quick-add
+  box to create a task due on that day.
+- **Check availability from any task** — when picking a **Due date** inside a
+  task's detail panel, CribList tells you right underneath whether everyone is
+  free or who has events that day, with a **Check family availability**
+  mini-month you can tap to pick a clear date.
 
-**Other calendars → + → From URL**, paste the link, and add the calendar.
+## How fast updates appear
 
-### Hotmail / Outlook.com
+- **Calendars coming into CribList** refresh automatically **every 15 minutes**
+  (and immediately whenever you tap **Sync** on the Calendar page or **Sync
+  now** in Settings).
+- **CribList tasks going out to Google or Outlook** refresh on *their* schedule
+  — Google Calendar and Outlook.com usually check subscribed links **every 12 to
+  24 hours**, so a newly added due date may take until tomorrow to appear there.
 
-**Add calendar → Subscribe from web**, paste the link, name it, and save.
-
-### Apple Calendar
-
-On macOS, **File → New Calendar Subscription…** and paste the link. On iOS,
-**Settings → Calendar → Accounts → Add Subscribed Calendar** and paste it.
-
-Each due task appears as an all-day item. They are published as **transparent**,
-so a task due date does not make you look busy in a work calendar's free/busy
-view.
-
-## Using the shared Calendar & availability picker
-
-The **Calendar** view gathers every visible family feed and every due task onto
-one surface, so you can see the week at a glance without cross-sharing anything.
-
-- **Month / Week / Agenda** — switch with the segmented control in the toolbar.
-  Month shows a grid with a few items per day; Week and Agenda list each day's
-  events and tasks in order.
-- **Open days** — toggle this to highlight the days in view where nobody has
-  anything scheduled. It is the fastest way to find a free date for a get-together
-  or a chore.
-- **Quick-add a task on a free date** — select a day in the calendar and use the
-  inline **Add task due…** box to drop a task straight onto it.
-- **Availability in the task drawer** — open any task's drawer, and under
-  **Due date** CribList shows a compact availability line for the selected day
-  ("Everyone is free" or "2 family events · Busy: Shea, Sarah") plus an expandable
-  **Check family availability** mini-month. Tap a day in it to set the due date
-  immediately, without leaving the drawer.
-
-Availability respects share modes: a **Private** calendar never contributes to
-another member's counts, and a **Busy only** calendar contributes a busy mark
-without its title.
-
-## Refresh timing & what to expect
-
-Calendar sync is not instant, in either direction, and that is normal for ICS:
-
-- **Inbound** — CribList refreshes every connected feed **every 15 minutes** by
-  default (configurable when self-hosting). You can also press **Sync** in the
-  Calendar toolbar, or **Sync now** on a feed in Settings, to pull a fresh copy
-  on demand. Feeds that keep failing back off and show a visible error in
-  Settings rather than retrying noisily.
-- **Outbound** — your external calendar app controls how often it re-reads
-  CribList's `.ics` link. **Google Calendar and Outlook.com typically poll every
-  12 to 24 hours**, so a task added now may not appear there until later.
-- **Read-only** — calendar events pulled into CribList are read-only: you can see
-  them, plan around them, and check availability from them, but you edit them in
-  the app they came from.
-
-## Self-hosting options
-
-Two environment variables tune calendar sync on your own instance. Both are
-optional and documented in full under
-[Configuration →](../reference/configuration/#calendars).
-
-- **`CALENDAR_SYNC_INTERVAL_MINUTES`** (default `15`) — how often CribList polls
-  connected inbound feeds. Lower it for near-real-time, or set it to `0` to
-  disable background polling and sync only on demand.
-- **`CALENDAR_ALLOW_PRIVATE_URLS`** (default `false`) — allow feeds that resolve
-  to private or loopback addresses, for a Nextcloud, Radicale, or other calendar
-  server on your LAN. It is off by default because CribList fetches
-  user-supplied URLs and otherwise blocks internal addresses to prevent
-  server-side request forgery.
-
-See the rest of [Configuration →](../reference/configuration/) for the syntax and
-defaults, and [Security model →](../reference/security/) for how the encrypted
-per-family database fits together.
+:::note[Self-hosting on a home network?]
+If you run your own CribList server and want to adjust the 15-minute refresh
+interval or connect a local LAN calendar server (such as Nextcloud or Radicale),
+see [Configuration → Calendars](../reference/configuration/#calendars).
+:::
