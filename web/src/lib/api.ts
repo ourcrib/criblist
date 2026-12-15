@@ -178,6 +178,8 @@ export const authAPI = {
 		firstName: string;
 		lastName: string;
 		next?: string;
+		/** Browser IANA timezone; seeds the new household's calendar zone. */
+		timezone?: string;
 	}) => api.post<AuthResponse>('/auth/register', body).then((r) => r.data),
 	login: (body: { email: string; password: string }) =>
 		api.post<AuthResponse>('/auth/login', body).then((r) => r.data),

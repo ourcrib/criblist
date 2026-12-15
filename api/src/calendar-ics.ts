@@ -76,6 +76,24 @@ function localDate(date: Date, timezone: string): string {
   return `${year}-${month}-${day}`;
 }
 
+/**
+ * The inclusive local dates an instant span occupies in `timezone` — the same
+ * bucketing the parser applies at sync time, so re-deriving buckets from the
+ * stored instants (e.g. after a household timezone change) lands identically.
+ * An event ending exactly at local midnight does not occupy the next day.
+ */
+export function eventDateRange(
+  startsAt: string,
+  endsAt: string,
+  timezone: string,
+): { startDate: string; endDate: string } {
+  const tz = normalizeTimezone(timezone);
+  const startDate = localDate(new Date(startsAt), tz);
+  let endDate = localDate(new Date(Date.parse(endsAt) - 1), tz);
+  if (endDate < startDate) endDate = startDate;
+  return { startDate, endDate };
+}
+
 /** Add (possibly negative) days to a `YYYY-MM-DD` string, in UTC. */
 function shiftDate(date: string, days: number): string {
   const [y, m, d] = date.split('-').map(Number);
@@ -159,10 +177,7 @@ function occurrenceFrom(input: OccurrenceInput): ParsedIcsEvent {
   const startsAt = input.start.toJSDate().toISOString();
   const endMs = Math.max(input.end.toJSDate().getTime(), Date.parse(startsAt));
   const endsAt = new Date(endMs).toISOString();
-  const startDate = localDate(new Date(startsAt), input.timezone);
-  // An event ending exactly at local midnight does not occupy the next day.
-  let endDate = localDate(new Date(endMs - 1), input.timezone);
-  if (endDate < startDate) endDate = startDate;
+  const { startDate, endDate } = eventDateRange(startsAt, endsAt, input.timezone);
   return {
     uid: input.uid,
     title: input.title,

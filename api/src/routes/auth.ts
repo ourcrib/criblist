@@ -29,6 +29,10 @@ const registerSchema = z.object({
   firstName: z.string().min(1),
   lastName: z.string().min(1),
   next: z.string().max(512).optional(),
+  // The browser's IANA timezone, used to seed the new household's calendar
+  // bucketing zone. Optional and never fatal: provisionFamily normalizes
+  // anything unrecognized to UTC.
+  timezone: z.string().max(64).optional(),
 });
 
 const loginSchema = z.object({
@@ -52,7 +56,7 @@ type FamilyUserRow = {
 // POST /register
 authRoutes.post('/register', zValidator('json', registerSchema), async (c) => {
   try {
-    const { email, password, firstName, lastName, next } = c.req.valid('json');
+    const { email, password, firstName, lastName, next, timezone } = c.req.valid('json');
     const normalized = email.toLowerCase().trim();
 
     // Instance-level signup switch (env override, else DB setting).
@@ -83,7 +87,7 @@ authRoutes.post('/register', zValidator('json', registerSchema), async (c) => {
     // Create the namespace first; any later failure rolls the whole thing back
     // so a family never exists without its routed owner.
     try {
-      const familyDb = await provisionFamily(familyId, `${lastName} Family`);
+      const familyDb = await provisionFamily(familyId, `${lastName} Family`, timezone);
       await familyDb.execute({
         sql: `INSERT INTO users (id, email, password_hash, first_name, last_name, email_verified, created_at, updated_at)
               VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,

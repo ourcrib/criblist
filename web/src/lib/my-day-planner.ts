@@ -36,8 +36,9 @@ export interface CalendarDaySummary {
 
 /**
  * Keep events still relevant to today's briefing: all-day entries plus timed
- * events whose end instant (`endsAt`, or `startsAt` when `endsAt` is invalid)
- * has not yet passed. Events with unparseable timestamps are preserved.
+ * events whose end instant (`endsAt`) has not yet passed. A timed event with
+ * an unparseable `endsAt` is kept — the briefing never hides an event on
+ * missing data.
  */
 export function filterTodayEvents(
 	events: CalendarEventItem[],
@@ -47,10 +48,8 @@ export function filterTodayEvents(
 	return events.filter((event) => {
 		if (event.allDay) return true;
 		const endMs = Date.parse(event.endsAt);
-		if (!Number.isNaN(endMs)) return endMs > nowMs;
-		const startMs = Date.parse(event.startsAt);
-		if (!Number.isNaN(startMs)) return startMs > nowMs;
-		return true;
+		if (Number.isNaN(endMs)) return true;
+		return endMs > nowMs;
 	});
 }
 

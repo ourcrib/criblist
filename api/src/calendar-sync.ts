@@ -19,7 +19,13 @@ import {
   type DnsLookup,
   type FetchLike,
 } from './calendar-fetch';
-import { IcsParseError, normalizeTimezone, parseIcsEvents, type ParsedIcsEvent } from './calendar-ics';
+import {
+  eventDateRange,
+  IcsParseError,
+  normalizeTimezone,
+  parseIcsEvents,
+  type ParsedIcsEvent,
+} from './calendar-ics';
 
 export const DEFAULT_CALENDAR_SYNC_INTERVAL_MINUTES = 15;
 export const MIN_CALENDAR_SYNC_INTERVAL_MINUTES = 5;
@@ -41,11 +47,32 @@ export async function getHouseholdTimezone(db: SqliteFacade): Promise<string> {
   return normalizeTimezone(typeof tz === 'string' ? tz : 'UTC');
 }
 
+/**
+ * Set the household timezone and immediately re-bucket every cached timed
+ * event into the new zone, in one transaction. Without this a feed that
+ * answers the next sync with a 304 would keep its stale `start_date` /
+ * `end_date` rows indefinitely. All-day events carry zone-independent dates
+ * and are left untouched.
+ */
 export async function setHouseholdTimezone(db: SqliteFacade, timezone: string): Promise<string> {
   const tz = normalizeTimezone(timezone);
-  await db.execute({
-    sql: 'UPDATE households SET timezone = ?, updated_at = ? WHERE id = ?',
-    args: [tz, isoNow(), NAMESPACE_HOUSEHOLD_ID],
+  const now = isoNow();
+  await db.transaction(async (tx) => {
+    await tx.execute({
+      sql: 'UPDATE households SET timezone = ?, updated_at = ? WHERE id = ?',
+      args: [tz, now, NAMESPACE_HOUSEHOLD_ID],
+    });
+    const res = await tx.execute({
+      sql: 'SELECT id, starts_at, ends_at FROM calendar_events WHERE all_day = 0',
+      args: [],
+    });
+    for (const row of res.rows as Record<string, unknown>[]) {
+      const { startDate, endDate } = eventDateRange(String(row.starts_at), String(row.ends_at), tz);
+      await tx.execute({
+        sql: 'UPDATE calendar_events SET start_date = ?, end_date = ? WHERE id = ?',
+        args: [startDate, endDate, Number(row.id)],
+      });
+    }
   });
   return tz;
 }

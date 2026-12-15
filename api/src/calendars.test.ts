@@ -1226,6 +1226,74 @@ describe('calendar sync backend', () => {
       const boot = await req('GET', '/api/v1/bootstrap', { token: A.token });
       expect(boot.body.family.timezone).toBe('America/Toronto');
     });
+
+    it('re-buckets cached timed events when the timezone changes, leaving all-day rows untouched', async () => {
+      const db = getFamilyClient(A.familyId);
+      const feedId = await seedFeed(db, { owner: A.userId, name: 'tz-bucket', shareMode: 'private' });
+      const insert = (uid: string, startsAt: string, endsAt: string, allDay: number) =>
+        db.execute({
+          sql: `INSERT INTO calendar_events
+                  (feed_id, uid, title, location, description, starts_at, ends_at, start_date, end_date, all_day, status, busy)
+                VALUES (?, ?, ?, NULL, NULL, ?, ?, '2026-06-15', '2026-06-15', ?, 'confirmed', 1)`,
+          args: [feedId, uid, uid, startsAt, endsAt, allDay],
+        });
+      // 01:00Z on Jun 15 is 22:00 on Jun 14 in Halifax (ADT, UTC-3): bucketed
+      // under Jun 15 while the household zone was UTC, Jun 14 once re-bucketed.
+      await insert('tz-timed', '2026-06-15T01:00:00.000Z', '2026-06-15T02:00:00.000Z', 0);
+      await insert('tz-allday', '2026-06-15T00:00:00.000Z', '2026-06-16T00:00:00.000Z', 1);
+
+      const res = await req('PATCH', '/api/v1/calendars/settings', {
+        token: A.token,
+        body: { timezone: 'America/Halifax' },
+      });
+      expect(res.status).toBe(200);
+
+      const rows = (
+        await db.execute({
+          sql: "SELECT uid, start_date, end_date FROM calendar_events WHERE uid IN ('tz-timed', 'tz-allday')",
+          args: [],
+        })
+      ).rows as any[];
+      const timed = rows.find((r) => r.uid === 'tz-timed');
+      const allDay = rows.find((r) => r.uid === 'tz-allday');
+      expect({ start: timed.start_date, end: timed.end_date }).toEqual({ start: '2026-06-14', end: '2026-06-14' });
+      expect({ start: allDay.start_date, end: allDay.end_date }).toEqual({ start: '2026-06-15', end: '2026-06-15' });
+
+      // Restore Toronto so later suites (export) see the zone they expect.
+      const restore = await req('PATCH', '/api/v1/calendars/settings', {
+        token: A.token,
+        body: { timezone: 'America/Toronto' },
+      });
+      expect(restore.status).toBe(200);
+    });
+
+    it('seeds a new household timezone from signup, falling back to UTC when invalid', async () => {
+      const halifax = await req('POST', '/api/v1/auth/register', {
+        body: {
+          email: 'tz-signup-halifax@example.com',
+          password: 'TestPass123!',
+          firstName: 'Hal',
+          lastName: 'Zone',
+          timezone: 'America/Halifax',
+        },
+      });
+      expect(halifax.status).toBe(200);
+      const halifaxBoot = await req('GET', '/api/v1/bootstrap', { token: halifax.body.token });
+      expect(halifaxBoot.body.family.timezone).toBe('America/Halifax');
+
+      const bogus = await req('POST', '/api/v1/auth/register', {
+        body: {
+          email: 'tz-signup-bogus@example.com',
+          password: 'TestPass123!',
+          firstName: 'Bog',
+          lastName: 'Us',
+          timezone: 'Not/AZone',
+        },
+      });
+      expect(bogus.status).toBe(200);
+      const bogusBoot = await req('GET', '/api/v1/bootstrap', { token: bogus.body.token });
+      expect(bogusBoot.body.family.timezone).toBe('UTC');
+    });
   });
 
   // ── Export / restore ──────────────────────────────────────────────────────

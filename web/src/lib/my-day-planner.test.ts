@@ -134,6 +134,22 @@ describe('filterTodayEvents', () => {
 		];
 		expect(filterTodayEvents(events, now).map((e) => e.id)).toEqual([2, 3, 4]);
 	});
+
+	it('drops a timed event ending exactly now, and keeps all-day events regardless of endsAt', () => {
+		const events = [
+			event({ id: 1, startsAt: '2026-12-11T08:00:00', endsAt: '2026-12-11T09:00:00' }),
+			event({ id: 2, startsAt: '2026-12-11T00:00:00', endsAt: '2026-12-11T08:00:00', allDay: true })
+		];
+		expect(filterTodayEvents(events, now).map((e) => e.id)).toEqual([2]);
+	});
+
+	it('keeps timed events whose endsAt cannot be parsed (never hide on missing data)', () => {
+		const events = [
+			event({ id: 1, startsAt: '2026-12-11T08:00:00', endsAt: 'not-a-date' }),
+			event({ id: 2, startsAt: '2026-12-11T08:00:00', endsAt: '' })
+		];
+		expect(filterTodayEvents(events, now).map((e) => e.id)).toEqual([1, 2]);
+	});
 });
 
 describe('planMyDay — candidate filtering', () => {
