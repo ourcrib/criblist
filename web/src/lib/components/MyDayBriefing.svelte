@@ -40,6 +40,7 @@
 		type WeatherResponse
 	} from '$lib/types';
 	import {
+		filterTodayEvents,
 		planMyDay,
 		shouldExpandPlanner,
 		summarizeCalendar,
@@ -77,7 +78,8 @@
 		day: 'numeric'
 	});
 	$: myDayTasks = $appStore.tasks.filter((t) => !t.completed && t.myDayDate === today);
-	$: calendarSummary = summarizeCalendar(calendarEvents);
+	$: activeCalendarEvents = filterTodayEvents(calendarEvents);
+	$: calendarSummary = summarizeCalendar(activeCalendarEvents);
 	$: suggestions = planMyDay({
 		tasks: $appStore.tasks,
 		containers: $appStore.containers,
@@ -423,8 +425,8 @@
 					})}
 				</p>
 			{/if}
-			{#if !calendarLoading && calendarEvents.length > 0}
-				<CalendarDayItems events={calendarEvents} tasks={[]} />
+			{#if !calendarLoading && activeCalendarEvents.length > 0}
+				<CalendarDayItems events={activeCalendarEvents} tasks={[]} />
 			{/if}
 		</div>
 	</div>
