@@ -167,6 +167,11 @@ sports schedules all at once. CribList brings them onto one calm page:
 - **Spot free days fast** — browse **Month**, **Week**, or **Agenda** view, flip
   on **Open days** to highlight days when nobody has plans, and see who is free
   right inside a task's due-date picker before you commit to a date.
+- **Events always land on the right day** — your household's timezone is picked
+  up automatically when you first sign up, and if you ever change it, events
+  already synced move to their correct days straight away. Your morning
+  **My Day** summary only shows events still ahead, so last night's leftovers
+  never linger into today.
 
 See [Calendars →](guides/calendars/) for step-by-step setup.
 

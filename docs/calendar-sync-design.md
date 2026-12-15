@@ -234,7 +234,7 @@ All mutating bodies are validated with Zod (`@hono/zod-validator`), parameterize
     - `tasks`: visibility-filtered tasks with `due_date` in `[from, to]`.
     - `availability`: `Record<string, { busyCount: number; eventCount: number; taskCount: number; busyMembers: Array<{ userId: string; name: string; color: string | null; count: number }> }>`.
 - **Household timezone setting:**
-  - `PATCH /api/v1/calendars/settings` `{ timezone }` (validates IANA timezone via `Intl.DateTimeFormat`, updates `households.timezone`; exposed on `GET /api/v1/bootstrap` under `family.timezone`).
+  - `PATCH /api/v1/calendars/settings` `{ timezone }` (validates IANA timezone via `Intl.DateTimeFormat`, updates `households.timezone` and re-buckets every cached timed event's `start_date`/`end_date` in the same transaction — all-day rows untouched; exposed on `GET /api/v1/bootstrap` under `family.timezone`). Signup seeds `households.timezone` from the browser's IANA zone (`POST /auth/register` `{ timezone }`, invalid/missing → `UTC`).
 
 ---
 

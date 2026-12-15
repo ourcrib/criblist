@@ -44,7 +44,8 @@ lives in the codebase, and what is still **planned**.
 
 - **Today at a Glance** — Shows today's visible household calendar events (count,
   all-day vs timed split, next upcoming event) alongside current household
-  weather (`MyDayBriefing.svelte`).
+  weather (`MyDayBriefing.svelte`). Timed events drop out of the list and the
+  count once they have ended; all-day events always stay.
 - **Household Weather (Open-Meteo)** — Place-name geocoding and current/daily
   forecast (`°F` or `°C`, high/low, precipitation probability) fetched from
   Open-Meteo with no API key required and cached per family for 30 minutes
@@ -130,8 +131,11 @@ lives in the codebase, and what is still **planned**.
 
 ## 7. Shared Calendar & Two-Way ICS Sync
 
-- **Household IANA timezone** — Configured in **Settings → Calendars** so timed
-  events land on the same wall-clock day for everyone (`api/src/calendar-sync.ts`).
+- **Household IANA timezone** — Seeded from your browser when you create your
+  household (invalid or missing values fall back to `UTC`), and adjustable in
+  **Settings → Calendars** so timed events land on the same wall-clock day for
+  everyone. Changing it immediately re-places already-synced timed events onto
+  their correct days in the same transaction (`api/src/calendar-sync.ts`).
 - **Inbound ICS / `webcal://` feeds** — Poll external calendars every
   `CALENDAR_SYNC_INTERVAL_MINUTES` (default `15`, `0` disables) and on demand,
   with SSRF protection (`api/src/calendar-fetch.ts`), secret URLs encrypted at

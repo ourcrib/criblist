@@ -18,6 +18,7 @@ import {
   runMigrations,
 } from './db-core';
 import { FAMILY_MIGRATIONS, REGISTRY_MIGRATIONS } from './migrations';
+import { normalizeTimezone } from './calendar-ics';
 
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no I/L/O/0/1 — avoids confusion
 
@@ -163,8 +164,16 @@ async function nextRegistryFamilyCode(registry: SqliteFacade): Promise<string> {
 /**
  * Create (or re-open) a family namespace: encrypted SQLite file, schema,
  * singleton household, and its registry row. Idempotent per familyId.
+ *
+ * `timezone` seeds the household's calendar bucketing zone (signup passes the
+ * browser's IANA zone); invalid or missing values fall back to UTC rather
+ * than failing provisioning.
  */
-export async function provisionFamily(familyId: string, name: string): Promise<SqliteFacade> {
+export async function provisionFamily(
+  familyId: string,
+  name: string,
+  timezone?: string,
+): Promise<SqliteFacade> {
   assertFamilyId(familyId);
   const registry = await ensureRegistry();
   fs.mkdirSync(path.join(getDataDir(), 'db'), { recursive: true });
@@ -176,8 +185,8 @@ export async function provisionFamily(familyId: string, name: string): Promise<S
   );
   runMigrations(client.raw, FAMILY_MIGRATIONS);
   await client.execute({
-    sql: 'INSERT OR IGNORE INTO households (id, name) VALUES (?, ?)',
-    args: [NAMESPACE_HOUSEHOLD_ID, name],
+    sql: 'INSERT OR IGNORE INTO households (id, name, timezone) VALUES (?, ?, ?)',
+    args: [NAMESPACE_HOUSEHOLD_ID, name, normalizeTimezone(timezone)],
   });
 
   const code = await nextRegistryFamilyCode(registry);

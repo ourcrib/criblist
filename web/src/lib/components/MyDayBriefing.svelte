@@ -56,6 +56,9 @@
 	let weatherLoading = false;
 	let calendarEvents: CalendarEventItem[] = [];
 	let calendarLoading = false;
+	// Ticks once a minute so timed events that end while this page sits open
+	// drop out of the briefing without a reload.
+	let nowTick = Date.now();
 
 	// ── Location editor ─────────────────────────────────────────────────────
 	let editingLocation = false;
@@ -78,8 +81,8 @@
 		day: 'numeric'
 	});
 	$: myDayTasks = $appStore.tasks.filter((t) => !t.completed && t.myDayDate === today);
-	$: activeCalendarEvents = filterTodayEvents(calendarEvents);
-	$: calendarSummary = summarizeCalendar(activeCalendarEvents);
+	$: activeCalendarEvents = filterTodayEvents(calendarEvents, new Date(nowTick));
+	$: calendarSummary = summarizeCalendar(activeCalendarEvents, new Date(nowTick));
 	$: suggestions = planMyDay({
 		tasks: $appStore.tasks,
 		containers: $appStore.containers,
@@ -107,8 +110,12 @@
 		dismissedIds = readDismissed();
 		void loadWeather();
 		void loadCalendar();
+		const tickTimer = setInterval(() => {
+			nowTick = Date.now();
+		}, 60_000);
 		return () => {
 			if (searchTimer) clearTimeout(searchTimer);
+			clearInterval(tickTimer);
 		};
 	});
 

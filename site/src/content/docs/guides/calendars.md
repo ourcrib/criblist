@@ -37,16 +37,22 @@ events in Google, Outlook, or Apple Calendar. To change an external event, edit
 it in the calendar app it came from.
 :::
 
-## Step 1: Set your household timezone
+## Step 1: Check your household timezone
 
-Set your household timezone first so timed events land on the right day for
-everyone at home:
+Your household's timezone is set automatically from your browser when you
+create your account, so timed events land on the right day for everyone at
+home from the start. If your household ever moves — or the automatic setting
+isn't right — here's how to change it:
 
 1. Open **Settings → Calendars**.
 2. Under **Household timezone**, choose your timezone (for example
    `America/Toronto`), or tap **Use my browser timezone** to fill it in
    automatically.
 3. Tap **Save**.
+
+Changing the timezone also moves events already synced from your calendars
+onto their correct days right away — no need to reconnect anything or wait
+for the next refresh.
 
 ## Step 2: Connect your calendars to CribList
 

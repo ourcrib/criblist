@@ -69,7 +69,10 @@
 				password,
 				firstName,
 				lastName,
-				next: browser ? safeNext(new URLSearchParams(window.location.search).get('next')) ?? undefined : undefined
+				next: browser ? safeNext(new URLSearchParams(window.location.search).get('next')) ?? undefined : undefined,
+				// Seed the new household's timezone from this browser, so timed
+				// calendar events bucket onto the right local day from day one.
+				timezone: browser ? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined
 			});
 			if (res.requiresEmailVerification) {
 				notice = res.message || 'Check your email to verify your account, then sign in.';
