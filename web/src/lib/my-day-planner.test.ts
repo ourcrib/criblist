@@ -4,7 +4,12 @@
 // surfaces open tasks not already in My Day — undated ones included — ranked by
 // due date, weather fit, and signal, with one clear reason badge each.
 import { describe, it, expect } from 'vitest';
-import { planMyDay, shouldExpandPlanner, summarizeCalendar } from './my-day-planner';
+import {
+	filterTodayEvents,
+	planMyDay,
+	shouldExpandPlanner,
+	summarizeCalendar
+} from './my-day-planner';
 import type { CalendarEventItem, Column, Container, Task } from './types';
 
 const TODAY = '2026-12-11';
@@ -114,6 +119,20 @@ describe('summarizeCalendar', () => {
 				now
 			).busyLevel
 		).toBe('busy');
+	});
+});
+
+describe('filterTodayEvents', () => {
+	const now = new Date('2026-12-11T09:00:00');
+
+	it('drops timed events that already ended while keeping ongoing, upcoming, and all-day events', () => {
+		const events = [
+			event({ id: 1, startsAt: '2026-12-10T21:00:00', endsAt: '2026-12-10T22:00:00' }),
+			event({ id: 2, startsAt: '2026-12-11T08:30:00', endsAt: '2026-12-11T09:30:00' }),
+			event({ id: 3, startsAt: '2026-12-11T11:00:00', endsAt: '2026-12-11T12:00:00' }),
+			event({ id: 4, startsAt: '2026-12-11T00:00:00', endsAt: '2026-12-12T00:00:00', allDay: true })
+		];
+		expect(filterTodayEvents(events, now).map((e) => e.id)).toEqual([2, 3, 4]);
 	});
 });
 

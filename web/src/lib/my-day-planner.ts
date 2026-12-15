@@ -35,6 +35,26 @@ export interface CalendarDaySummary {
 }
 
 /**
+ * Keep events still relevant to today's briefing: all-day entries plus timed
+ * events whose end instant (`endsAt`, or `startsAt` when `endsAt` is invalid)
+ * has not yet passed. Events with unparseable timestamps are preserved.
+ */
+export function filterTodayEvents(
+	events: CalendarEventItem[],
+	now: Date = new Date()
+): CalendarEventItem[] {
+	const nowMs = now.getTime();
+	return events.filter((event) => {
+		if (event.allDay) return true;
+		const endMs = Date.parse(event.endsAt);
+		if (!Number.isNaN(endMs)) return endMs > nowMs;
+		const startMs = Date.parse(event.startsAt);
+		if (!Number.isNaN(startMs)) return startMs > nowMs;
+		return true;
+	});
+}
+
+/**
  * Summarize today's events: how many, all-day vs. timed, how many block time,
  * and the next timed event. `busyCount >= 3` reads as a packed day, 0 as wide
  * open, anything between as moderate.
