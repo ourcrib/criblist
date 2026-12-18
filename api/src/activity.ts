@@ -188,6 +188,71 @@ export async function syncActivityVisibility(
   }
 }
 
+/**
+ * When a list or project is made private, hide the activity of everything
+ * nested inside it too. The container's own events are handled by
+ * `syncActivityVisibility`; this walks the container's tasks and their subtasks
+ * and re-tags each event `private` with the owning task's userId, so a task
+ * title that was once family-visible does not leak through the activity stream
+ * after its parent went private.
+ *
+ * Flip-back is deliberately *not* reversed here: once a nested item's events are
+ * hidden, they stay private even if the container is shared again (conservative
+ * — a member who never should have seen them must not start seeing them again).
+ *
+ * Best-effort, like `recordActivity`: an audit-vs-visibility failure is logged
+ * rather than failing the visibility change that produced it.
+ */
+export async function syncNestedActivityVisibility(
+  db: SqliteFacade,
+  kind: 'project' | 'list',
+  containerId: number,
+): Promise<void> {
+  try {
+    const tasks = await db.execute({
+      sql:
+        kind === 'project'
+          ? `SELECT id, owner_user_id FROM tasks
+             WHERE project_id = ? OR list_id IN (SELECT id FROM lists WHERE project_id = ?)`
+          : 'SELECT id, owner_user_id FROM tasks WHERE list_id = ?',
+      args: kind === 'project' ? [containerId, containerId] : [containerId],
+    });
+    const taskRows = tasks.rows as Array<{ id: number; owner_user_id: string }>;
+    if (taskRows.length === 0) return;
+
+    const taskIds = taskRows.map((r) => Number(r.id));
+    for (const row of taskRows) {
+      await db.execute({
+        sql: "UPDATE activity_events SET visibility = 'private', owner_user_id = ? WHERE entity_type = 'task' AND entity_id = ?",
+        args: [String(row.owner_user_id), String(row.id)],
+      });
+    }
+
+    // Subtasks carry no owner of their own; the parent task's owner is the one
+    // whose private stream should hold the hidden subtask events.
+    const placeholders = taskIds.map(() => '?').join(',');
+    const subs = await db.execute({
+      sql: `SELECT s.id AS id, t.owner_user_id AS owner_user_id
+            FROM subtasks s JOIN tasks t ON t.id = s.task_id
+            WHERE s.task_id IN (${placeholders})`,
+      args: taskIds,
+    });
+    for (const row of subs.rows as Array<{ id: number; owner_user_id: string }>) {
+      await db.execute({
+        sql: "UPDATE activity_events SET visibility = 'private', owner_user_id = ? WHERE entity_type = 'subtask' AND entity_id = ?",
+        args: [String(row.owner_user_id), String(row.id)],
+      });
+    }
+  } catch (error) {
+    log.error('nested activity visibility could not be synced', {
+      event: 'nested_activity_sync_failed',
+      kind,
+      containerId,
+      err: error,
+    });
+  }
+}
+
 /** Delete events older than the retention window. Returns how many went. */
 export async function pruneActivity(
   db: SqliteFacade,

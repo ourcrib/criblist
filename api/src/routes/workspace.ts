@@ -54,9 +54,11 @@ import {
   listActivity,
   recordActivity,
   syncActivityVisibility,
+  syncNestedActivityVisibility,
   userDisplayName,
   type ActivityEntityType,
 } from '../activity';
+import { visibilityClause } from '../visibility';
 
 const workspaceRoutes = new Hono<AuthEnv>();
 
@@ -354,10 +356,11 @@ workspaceRoutes.get('/bootstrap', async (c) => {
           WHERE deleted_at IS NULL AND archived_at IS NULL
             AND (project_id IS NULL OR project_id IN (
                   SELECT id FROM projects WHERE deleted_at IS NULL AND archived_at IS NULL
+                    AND ${visibilityClause(userId)}
                 ))
-            AND (visibility = 'family' OR owner_user_id = ?)
+            AND ${visibilityClause(userId)}
           ORDER BY position, id`,
-    args: [userId],
+    args: [userId, userId],
   });
   const taskRes = await db.execute({
     sql: `SELECT * FROM tasks
@@ -366,14 +369,17 @@ workspaceRoutes.get('/bootstrap', async (c) => {
                   WHERE deleted_at IS NULL AND archived_at IS NULL
                     AND (project_id IS NULL OR project_id IN (
                       SELECT id FROM projects WHERE deleted_at IS NULL AND archived_at IS NULL
+                        AND ${visibilityClause(userId)}
                     ))
+                    AND ${visibilityClause(userId)}
                 ))
             AND (project_id IS NULL OR project_id IN (
                   SELECT id FROM projects WHERE deleted_at IS NULL AND archived_at IS NULL
+                    AND ${visibilityClause(userId)}
                 ))
-            AND (visibility = 'family' OR owner_user_id = ?)
+            AND ${visibilityClause(userId)}
           ORDER BY position, id`,
-    args: [userId],
+    args: [userId, userId, userId, userId],
   });
 
   // Columns are visible when their parent list/project is visible.
@@ -740,6 +746,11 @@ workspaceRoutes.patch(
     if (Object.keys(body).length > 0) {
       if (body.visibility !== undefined && body.visibility !== project.visibility) {
         await syncActivityVisibility(db, 'project', id, nextVisibility, String(project.owner_user_id));
+        // Hide the activity of everything nested under the project too. Flip-back
+        // is deliberately not reversed — see syncNestedActivityVisibility.
+        if (nextVisibility === 'private') {
+          await syncNestedActivityVisibility(db, 'project', id);
+        }
       }
       let action = 'project.updated';
       let summary = `updated the project “${title}”`;
@@ -930,6 +941,11 @@ workspaceRoutes.patch(
     if (Object.keys(body).length > 0) {
       if (body.visibility !== undefined && body.visibility !== list.visibility) {
         await syncActivityVisibility(db, 'list', id, nextVisibility, String(list.owner_user_id));
+        // Hide the activity of everything nested under the list too. Flip-back is
+        // deliberately not reversed — see syncNestedActivityVisibility.
+        if (nextVisibility === 'private') {
+          await syncNestedActivityVisibility(db, 'list', id);
+        }
       }
       let action = 'list.updated';
       let summary = `updated the list “${title}”`;
