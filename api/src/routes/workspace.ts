@@ -918,7 +918,20 @@ workspaceRoutes.patch(
     if (validatedFieldIds !== undefined) {
       set('custom_field_ids_json', JSON.stringify(validatedFieldIds));
     }
-    if (body.projectId !== undefined) set('project_id', body.projectId ?? null);
+    if (body.projectId !== undefined) {
+      const projectId = body.projectId ?? null;
+      // Moving a list under a project must not point it at a project the caller
+      // cannot see (or one that does not exist) — otherwise the move would make
+      // the list disappear into a hidden subtree or a dangling reference.
+      if (projectId !== null) {
+        const res = await db.execute({ sql: 'SELECT visibility, owner_user_id FROM projects WHERE id = ? LIMIT 1', args: [projectId] });
+        const project = res.rows[0] as any;
+        if (!project || !visible(project.visibility, project.owner_user_id, userId)) {
+          return c.json({ error: 'Project not found' }, 404);
+        }
+      }
+      set('project_id', projectId);
+    }
     if (body.position !== undefined) set('position', body.position);
     if (body.archived !== undefined) set('archived_at', body.archived ? isoNow() : null);
     set('updated_at', isoNow());

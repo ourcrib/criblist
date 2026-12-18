@@ -229,7 +229,7 @@
 				</div>
 				<div>
 					<label class={label} for="rpassword">Password</label>
-					<input id="rpassword" type="password" class={field} bind:value={password} required minlength="6" autocomplete="new-password" placeholder="At least 6 characters" />
+					<input id="rpassword" type="password" class={field} bind:value={password} required minlength="8" autocomplete="new-password" placeholder="At least 8 characters" />
 				</div>
 				<button
 					type="submit"
@@ -252,7 +252,7 @@
 				<form class="space-y-4" on:submit={completeReset}>
 					<div>
 						<label class={label} for="reset-new">New password</label>
-						<input id="reset-new" type="password" class={field} bind:value={resetNewPassword} required minlength="6" autocomplete="new-password" placeholder="At least 6 characters" />
+						<input id="reset-new" type="password" class={field} bind:value={resetNewPassword} required minlength="8" autocomplete="new-password" placeholder="At least 8 characters" />
 					</div>
 					<button
 						type="submit"

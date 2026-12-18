@@ -5,12 +5,13 @@ import { Hono } from 'hono';
 import { serve } from '@hono/node-server';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
+import { bodyLimit } from 'hono/body-limit';
 
 import { requireAuth, jwtSecret, PUBLIC_AUTH_PATHS, type AuthEnv } from './auth';
 import { getDataDir, getMasterKeyHex } from './db-core';
 import { closeAllClients, ensureRegistry } from './namespaces';
 import { bootstrapAdmin } from './authz';
-import { seedSmtpFromEnv } from './mail';
+import { seedSmtpFromEnv, baseUrl } from './mail';
 import { log } from './logger';
 import { onError, onNotFound, requestLogger } from './request-log';
 import { purgeAllFamilies } from './trash';
@@ -32,11 +33,52 @@ import { setInternalFetch } from './mcp/caller';
 
 const app = new Hono<AuthEnv>();
 
+/** Reduce a URL such as the configured `PUBLIC_URL` to its origin part. */
+function originOf(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (parsed.origin && parsed.origin !== 'null') return parsed.origin;
+  } catch {
+    // not a parseable URL — fall through to the raw value
+  }
+  return url.replace(/\/+$/, '');
+}
+
 // Middleware. requestLogger() runs first so every downstream handler — including
 // requireAuth's 401s and the terminal error handler — has a correlation id.
 app.use('*', requestLogger());
-app.use(cors());
+
+// CORS: only the configured web origin (and localhost in development) may make
+// cross-origin requests. The wildcard default would let any site a user visits
+// read a token-authenticated response from the browser.
+const webOrigin = originOf(baseUrl());
+app.use(
+  '*',
+  cors({
+    origin: (origin) => {
+      if (!origin) return null; // same-origin or non-browser request: no ACAO header
+      if (origin === webOrigin) return origin;
+      if (process.env.NODE_ENV !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+        return origin; // local dev servers on arbitrary ports
+      }
+      return null; // disallowed origin gets no CORS header
+    },
+  }),
+);
 app.use(secureHeaders());
+
+// Request-body ceiling. The ordinary JSON API is tiny; the bulk restore endpoint
+// imports a whole family (`POST /api/v1/families/:id/restore`, already
+// owner/admin-gated) and is exempt so a legitimate large restore is not refused.
+const RESTORE_BODY_LIMIT_PATH = /^\/api\/v1\/families\/[A-Za-z0-9-]+\/restore$/;
+const jsonBodyLimit = bodyLimit({
+  maxSize: 1024 * 1024,
+  onError: (c) => c.json({ error: 'Request body too large' }, 413),
+});
+app.use('*', async (c, next) => {
+  if (c.req.method === 'POST' && RESTORE_BODY_LIMIT_PATH.test(c.req.path)) return next();
+  return jsonBodyLimit(c, next);
+});
 
 app.onError(onError);
 app.notFound(onNotFound);
