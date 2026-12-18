@@ -23,6 +23,7 @@
 import type { SqliteFacade } from './db-core';
 import { log } from './logger';
 import { isoNow } from './workspace-core';
+import { containerEffectiveVisibility, type ContainerRef } from './visibility';
 
 /** How long an event is kept before the maintenance sweep removes it. */
 export const ACTIVITY_RETENTION_DAYS = 365;
@@ -68,6 +69,13 @@ export interface RecordActivityInput {
   visibility?: ActivityVisibility;
   /** Defaults to the actor; the target's owner for a private item. */
   ownerUserId?: string | null;
+  /**
+   * When the event describes a nested row (task/subtask/list), the container it
+   * is nested under. Used to cap the stored visibility: a "family" row hidden
+   * inside a private list/project records a `private` event, so titles written
+   * after a flip never leak.
+   */
+  container?: ContainerRef;
   metadata?: Record<string, unknown>;
   /** Pass the actor's name to skip a lookup when the caller already has it. */
   actorName?: string;
@@ -135,6 +143,7 @@ function eventShape(row: any): ActivityEvent {
 export async function recordActivity(db: SqliteFacade, input: RecordActivityInput): Promise<void> {
   try {
     const actorName = input.actorName ?? (await userDisplayName(db, input.actorUserId));
+    const visibility = await effectiveVisibility(db, input);
     await db.execute({
       sql: `INSERT INTO activity_events
               (actor_user_id, actor_name, action, entity_type, entity_id, summary, metadata_json, visibility, owner_user_id, created_at)
@@ -147,7 +156,7 @@ export async function recordActivity(db: SqliteFacade, input: RecordActivityInpu
         input.entityId === null || input.entityId === undefined ? null : String(input.entityId),
         input.summary,
         JSON.stringify(input.metadata ?? {}),
-        asVisibility(input.visibility),
+        visibility,
         input.ownerUserId ?? input.actorUserId,
         isoNow(),
       ],
@@ -160,6 +169,22 @@ export async function recordActivity(db: SqliteFacade, input: RecordActivityInpu
       err: error,
     });
   }
+}
+
+/**
+ * The visibility an event is actually stored with: the row's own visibility,
+ * capped to `private` when its container chain is private-to-its-owner. A
+ * "family" task inside a private list (or a "family" list inside a private
+ * project) must not leave a family-visible "created the task …" event.
+ */
+async function effectiveVisibility(
+  db: SqliteFacade,
+  input: RecordActivityInput,
+): Promise<ActivityVisibility> {
+  const own = asVisibility(input.visibility);
+  if (own === 'private') return 'private';
+  if (!input.container) return own;
+  return containerEffectiveVisibility(db, input.container);
 }
 
 /**
@@ -209,6 +234,22 @@ export async function syncNestedActivityVisibility(
   containerId: number,
 ): Promise<void> {
   try {
+    // A project's own events are handled by `syncActivityVisibility`; the lists
+    // nested directly under it were written with the project's former family
+    // visibility and must be re-tagged too.
+    if (kind === 'project') {
+      const lists = await db.execute({
+        sql: 'SELECT id, owner_user_id FROM lists WHERE project_id = ?',
+        args: [containerId],
+      });
+      for (const row of lists.rows as Array<{ id: number; owner_user_id: string }>) {
+        await db.execute({
+          sql: "UPDATE activity_events SET visibility = 'private', owner_user_id = ? WHERE entity_type = 'list' AND entity_id = ?",
+          args: [String(row.owner_user_id), String(row.id)],
+        });
+      }
+    }
+
     const tasks = await db.execute({
       sql:
         kind === 'project'
@@ -218,30 +259,31 @@ export async function syncNestedActivityVisibility(
       args: kind === 'project' ? [containerId, containerId] : [containerId],
     });
     const taskRows = tasks.rows as Array<{ id: number; owner_user_id: string }>;
-    if (taskRows.length === 0) return;
 
-    const taskIds = taskRows.map((r) => Number(r.id));
-    for (const row of taskRows) {
-      await db.execute({
-        sql: "UPDATE activity_events SET visibility = 'private', owner_user_id = ? WHERE entity_type = 'task' AND entity_id = ?",
-        args: [String(row.owner_user_id), String(row.id)],
-      });
-    }
+    if (taskRows.length > 0) {
+      const taskIds = taskRows.map((r) => Number(r.id));
+      for (const row of taskRows) {
+        await db.execute({
+          sql: "UPDATE activity_events SET visibility = 'private', owner_user_id = ? WHERE entity_type = 'task' AND entity_id = ?",
+          args: [String(row.owner_user_id), String(row.id)],
+        });
+      }
 
-    // Subtasks carry no owner of their own; the parent task's owner is the one
-    // whose private stream should hold the hidden subtask events.
-    const placeholders = taskIds.map(() => '?').join(',');
-    const subs = await db.execute({
-      sql: `SELECT s.id AS id, t.owner_user_id AS owner_user_id
-            FROM subtasks s JOIN tasks t ON t.id = s.task_id
-            WHERE s.task_id IN (${placeholders})`,
-      args: taskIds,
-    });
-    for (const row of subs.rows as Array<{ id: number; owner_user_id: string }>) {
-      await db.execute({
-        sql: "UPDATE activity_events SET visibility = 'private', owner_user_id = ? WHERE entity_type = 'subtask' AND entity_id = ?",
-        args: [String(row.owner_user_id), String(row.id)],
+      // Subtasks carry no owner of their own; the parent task's owner is the one
+      // whose private stream should hold the hidden subtask events.
+      const placeholders = taskIds.map(() => '?').join(',');
+      const subs = await db.execute({
+        sql: `SELECT s.id AS id, t.owner_user_id AS owner_user_id
+              FROM subtasks s JOIN tasks t ON t.id = s.task_id
+              WHERE s.task_id IN (${placeholders})`,
+        args: taskIds,
       });
+      for (const row of subs.rows as Array<{ id: number; owner_user_id: string }>) {
+        await db.execute({
+          sql: "UPDATE activity_events SET visibility = 'private', owner_user_id = ? WHERE entity_type = 'subtask' AND entity_id = ?",
+          args: [String(row.owner_user_id), String(row.id)],
+        });
+      }
     }
   } catch (error) {
     log.error('nested activity visibility could not be synced', {

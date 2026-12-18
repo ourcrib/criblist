@@ -13,7 +13,7 @@ import { ensureRegistry, getFamilyClient } from './namespaces';
 import { log } from './logger';
 import { isoNow, listShape, projectShape } from './workspace-core';
 import { pruneActivity, recordActivity } from './activity';
-import { visibilityClause } from './visibility';
+import { containerVisible, visibilityClause } from './visibility';
 
 export const DEFAULT_TRASH_RETENTION_DAYS = 7;
 export const MIN_TRASH_RETENTION_DAYS = 1;
@@ -301,6 +301,9 @@ export async function softDeleteContainer(
   const row = existing.rows[0] as any;
   if (!row) return null;
   if (row.visibility !== 'family' && row.owner_user_id !== userId) return null;
+  if (!(await containerVisible(db, userId, { projectId: row.project_id == null ? null : Number(row.project_id) }))) {
+    return null;
+  }
 
   const deletedAt = row.deleted_at ? String(row.deleted_at) : isoNow();
   await db.execute({
@@ -315,6 +318,7 @@ export async function softDeleteContainer(
     summary: `moved the ${kind} “${row.title}” to Recently deleted`,
     visibility: row.visibility === 'private' ? 'private' : 'family',
     ownerUserId: String(row.owner_user_id),
+    container: kind === 'list' ? { projectId: row.project_id == null ? null : Number(row.project_id) } : undefined,
     metadata: { title: row.title, kind },
   });
   const retentionDays = await getTrashRetentionDays(db);
@@ -340,6 +344,9 @@ export async function restoreContainer(
   if (row.visibility !== 'family' && row.owner_user_id !== userId) {
     return { error: `${kind === 'project' ? 'Project' : 'List'} not found in the trash`, status: 404 };
   }
+  if (!(await containerVisible(db, userId, { projectId: row.project_id == null ? null : Number(row.project_id) }))) {
+    return { error: `${kind === 'project' ? 'Project' : 'List'} not found in the trash`, status: 404 };
+  }
 
   if (kind === 'list' && row.project_id !== null && row.project_id !== undefined) {
     const parent = await db.execute({
@@ -363,6 +370,7 @@ export async function restoreContainer(
     summary: `restored the ${kind} “${row.title}” from Recently deleted`,
     visibility: row.visibility === 'private' ? 'private' : 'family',
     ownerUserId: String(row.owner_user_id),
+    container: kind === 'list' ? { projectId: row.project_id == null ? null : Number(row.project_id) } : undefined,
     metadata: { title: row.title, kind },
   });
   const fresh = await db.execute({ sql: `SELECT * FROM ${table} WHERE id = ? LIMIT 1`, args: [id] });
@@ -383,6 +391,9 @@ export async function purgeContainer(
   const row = existing.rows[0] as any;
   if (!row || !row.deleted_at) return false;
   if (row.visibility !== 'family' && row.owner_user_id !== userId) return false;
+  if (!(await containerVisible(db, userId, { projectId: row.project_id == null ? null : Number(row.project_id) }))) {
+    return false;
+  }
   await db.execute({ sql: `DELETE FROM ${table} WHERE id = ?`, args: [id] });
   await recordActivity(db, {
     actorUserId: userId,
@@ -392,6 +403,7 @@ export async function purgeContainer(
     summary: `permanently deleted the ${kind} “${row.title}”`,
     visibility: row.visibility === 'private' ? 'private' : 'family',
     ownerUserId: String(row.owner_user_id),
+    container: kind === 'list' ? { projectId: row.project_id == null ? null : Number(row.project_id) } : undefined,
     metadata: { title: row.title, kind },
   });
   return true;

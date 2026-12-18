@@ -22,6 +22,7 @@ import type { SqliteFacade } from '../db-core';
 import { getFamilyClient } from '../namespaces';
 import { baseUrl } from '../mail';
 import { recordActivity } from '../activity';
+import { containerVisible } from '../visibility';
 import {
   columnRoleFrom,
   customFieldTypeFrom,
@@ -251,6 +252,14 @@ wishlistShareRoutes.delete('/tasks/:id{[0-9]+}/claim', async (c) => {
   if (!task || !visible(task.visibility, task.owner_user_id, userId)) {
     return c.json({ error: 'Task not found' }, 404);
   }
+  if (
+    !(await containerVisible(db, userId, {
+      listId: task.list_id == null ? null : Number(task.list_id),
+      projectId: task.project_id == null ? null : Number(task.project_id),
+    }))
+  ) {
+    return c.json({ error: 'Task not found' }, 404);
+  }
 
   await db.execute({
     sql: `UPDATE tasks
@@ -267,6 +276,10 @@ wishlistShareRoutes.delete('/tasks/:id{[0-9]+}/claim', async (c) => {
     summary: `cleared the guest claim on “${task.title}”`,
     visibility: task.visibility === 'private' ? 'private' : 'family',
     ownerUserId: String(task.owner_user_id),
+    container: {
+      listId: task.list_id == null ? null : Number(task.list_id),
+      projectId: task.project_id == null ? null : Number(task.project_id),
+    },
     metadata: { title: task.title },
   });
   return c.json({ task: await shapedTask(db, id) });
