@@ -15,28 +15,36 @@ const MAX_REQUESTS = 50;
 
 const hits = new Map<string, number[]>();
 
-function clientIp(c: Context): string {
-  // Prefer the true socket peer, which a client cannot forge. Fall back to the
-  // proxy headers the way the access log does (tests dispatch through app.fetch
-  // and have no socket).
-  try {
-    const info = getConnInfo(c);
-    const addr = info.remote.address as string | undefined;
-    if (addr) return addr;
-  } catch {
-    // No socket — fall through to headers.
-  }
+/**
+ * The client address a request is charged against. CribList runs behind a
+ * reverse proxy (docker-compose / Traefik), so the socket peer is the proxy for
+ * every client; keying on that would leave one shared bucket per route and let a
+ * single client lock the whole instance out of login. Prefer the proxy-provided
+ * `X-Forwarded-For` first hop — matching the access log (`request-log.ts`) —
+ * with `X-Real-IP` and then the socket peer as fallbacks.
+ */
+export function clientIp(c: Context): string {
   const forwarded = c.req.header('x-forwarded-for');
   if (forwarded) {
     const first = forwarded.split(',')[0]?.trim();
     if (first) return first;
   }
-  return c.req.header('x-real-ip') ?? 'unknown';
+  const realIp = c.req.header('x-real-ip');
+  if (realIp) return realIp;
+  try {
+    const info = getConnInfo(c);
+    const addr = info.remote.address as string | undefined;
+    if (addr) return addr;
+  } catch {
+    // No socket (tests dispatch through app.fetch) — fall through.
+  }
+  return 'unknown';
 }
 
 /**
  * Middleware that rate-limits a single route. Buckets are keyed by
- * `method path ip`, so `/login` and `/register` each get their own budget.
+ * `method path ip`, so `/login` and `/register` each get their own budget, and
+ * two distinct forwarded client addresses get two distinct budgets.
  */
 export function authRateLimiter() {
   return async (c: Context, next: Next): Promise<Response | void> => {
@@ -57,4 +65,9 @@ export function authRateLimiter() {
     }
     return next();
   };
+}
+
+/** Test hook. */
+export function resetRateLimits(): void {
+  hits.clear();
 }
