@@ -312,3 +312,102 @@ describe('public wishlist / registry shares', () => {
     expect(res.status).toBe(404);
   });
 });
+
+// ── Sharing permission + private-task isolation ─────────────────────────────
+//
+// A public wishlist link must never publish a task its owner marked private, and
+// turning one on is an owner/admin action — a plain member who can see a list
+// cannot expose it to the internet (but may revoke, which only shrinks exposure).
+describe('wishlist sharing permission + private-task isolation', () => {
+  let ownerToken = '';
+  let memberToken = '';
+  let listId = 0;
+  let shareToken = '';
+
+  beforeAll(async () => {
+    const owner = await req('POST', '/api/v1/auth/register', {
+      body: { email: 'shareowner@example.com', password: 'TestPass123!', firstName: 'Sharon', lastName: 'Owner' },
+    });
+    ownerToken = owner.body.token;
+
+    const member = await req('POST', '/api/v1/auth/register', {
+      body: { email: 'sharemember@example.com', password: 'TestPass123!', firstName: 'Martin', lastName: 'Member' },
+    });
+    memberToken = member.body.token;
+
+    // The owner's family, and the member joining it.
+    const ownerMe = await req('GET', '/api/v1/auth/me', { token: ownerToken });
+    const ownerFamilyId = ownerMe.body.family.id;
+    const invite = await req('POST', '/api/v1/families/invitations', {
+      token: ownerToken,
+      body: { email: 'sharemember@example.com' },
+    });
+    const join = await req('POST', '/api/v1/families/join', {
+      token: memberToken,
+      body: { familyId: ownerFamilyId, token: invite.body.invitation.token },
+    });
+    expect(join.status).toBe(200);
+    memberToken = join.body.token;
+
+    const list = await req('POST', '/api/v1/lists', {
+      token: ownerToken,
+      body: { title: 'Shared Registry', visibility: 'family' },
+    });
+    listId = list.body.list.id;
+
+    // A family item and a private item in the same shared list.
+    await req('POST', '/api/v1/tasks', {
+      token: ownerToken,
+      body: { title: 'Family item', listId },
+    });
+    await req('POST', '/api/v1/tasks', {
+      token: ownerToken,
+      body: { title: 'Secret item', listId, visibility: 'private' },
+    });
+
+    const share = await req('POST', `/api/v1/lists/${listId}/share`, {
+      token: ownerToken,
+      body: {},
+    });
+    shareToken = tokenFromShareUrl(share.body.shareUrl);
+  });
+
+  it('does not publish a private task on the public link', async () => {
+    const res = await req('GET', `/api/wish/${shareToken}`);
+    expect(res.status).toBe(200);
+    const titles = res.body.wishlist.tasks.map((t: any) => t.title);
+    expect(titles).toContain('Family item');
+    expect(titles).not.toContain('Secret item');
+    // Counts derive from the family-visible set only.
+    expect(res.body.wishlist.availableCount).toBe(1);
+    expect(res.body.wishlist.claimedCount).toBe(0);
+  });
+
+  it('does not let a member enable, regenerate, or change a share, but lets them revoke', async () => {
+    const regen = await req('POST', `/api/v1/lists/${listId}/share`, {
+      token: memberToken,
+      body: { regenerate: true },
+    });
+    expect(regen.status).toBe(403);
+
+    const patch = await req('PATCH', `/api/v1/lists/${listId}/share`, {
+      token: memberToken,
+      body: { description: 'should not work' },
+    });
+    expect(patch.status).toBe(403);
+
+    // Revoke stays member-wide: turning a public link off only reduces exposure.
+    const revoke = await req('DELETE', `/api/v1/lists/${listId}/share`, {
+      token: memberToken,
+    });
+    expect(revoke.status).toBe(200);
+    expect((await req('GET', `/api/wish/${shareToken}`)).status).toBe(404);
+
+    // The owner can turn it back on.
+    const reEnable = await req('POST', `/api/v1/lists/${listId}/share`, {
+      token: ownerToken,
+      body: {},
+    });
+    expect(reEnable.status).toBe(200);
+  });
+});
