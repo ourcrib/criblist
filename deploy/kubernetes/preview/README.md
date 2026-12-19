@@ -55,6 +55,47 @@ would add the attach latency a reviewer waits through on every redeploy. The
 directory is disk-backed rather than memory-backed, because the database must
 stay on a local filesystem — SQLite over a shared mount is a corruption risk.
 
+## Requests
+
+A request reserves scheduler room; it is not a cap, and it is not what the
+container uses. The preview requests are deliberately **below** what the tiers
+really use, because the node's request budget is the scarce thing:
+
+| | Request (cpu / memory) | Really uses (memory) | Limit (cpu / memory) |
+| --- | --- | --- | --- |
+| API | 20m / 48 Mi | 105–130 Mi | 200m / 384 Mi |
+| Web | 20m / 40 Mi | 90–105 Mi | 200m / 256 Mi |
+| Docs site | 20m / 16 Mi | about 10 Mi (nginx, static files) | 200m / 128 Mi |
+| **Per preview** | **60m / 104 Mi** | about 245 Mi | 600m / 768 Mi |
+
+The "really uses" figures are the two Node tiers, measured against the seeded
+test family after a few hundred requests, plus nginx's footprint for the
+static site.
+
+prod-saz is a single node with about 1.9 GiB allocatable — roughly half its
+3.8 GiB of capacity, the rest reserved for the kubelet and the system — and
+the two live stacks plus the system namespaces already request about 1.4 GiB
+of it. That leaves roughly 560 Mi for every `criblist-pr-*` namespace put
+together. At a stack's real footprint (256 Mi) two previews fit and a third
+sits `Pending` with `Insufficient memory`, which is what happened when four
+pull requests were opened within a few minutes of each other. At 104 Mi a
+stack, four fit with room to spare and five still fit.
+
+The overcommit is bounded on purpose:
+
+- A preview that outgrows its request is the first pod the kubelet evicts
+  under real memory pressure, and the `criblist-preview` priority class puts
+  it below both live stacks in that ordering. The live instance pays nothing
+  for a preview's optimism.
+- The limits stay where they were, so a preview can never take more than its
+  share even when the node is quiet.
+- The priority class never preempts, so a preview waits rather than displacing
+  anything when the node really is full.
+
+CPU is not the binding constraint: the tiers use about a millisecond per
+request, and 20m each keeps the preview share of the node's CPU budget under
+half at five stacks.
+
 ## The keys
 
 `CRIBLIST_MASTER_KEY` and `JWT_SECRET` are derived, not random:

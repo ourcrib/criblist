@@ -248,6 +248,38 @@ async function waitForRollout(pr, deployment) {
       'wide',
     ]);
     console.error(stdout);
+    // Then why each pod is not ready. The scheduler's reason — "Insufficient
+    // memory", an untolerated taint — lives on the pod, in its PodScheduled
+    // condition, not on the Deployment and not in an event the deploy
+    // identity may not be allowed to read. A container that will not start
+    // says so in its waiting state.
+    const pods = await kubectl([
+      '-n',
+      previewNamespace(pr),
+      'get',
+      'pods',
+      '-o',
+      'json',
+    ]).catch(() => ({ stdout: '[]' }));
+    for (const pod of JSON.parse(pods.stdout).items ?? []) {
+      const conditions = pod.status?.conditions ?? [];
+      const scheduled = conditions.find((c) => c.type === 'PodScheduled');
+      const ready = conditions.find((c) => c.type === 'Ready');
+      const waiting = (pod.status?.containerStatuses ?? [])
+        .map((status) => status.state?.waiting?.reason)
+        .filter(Boolean);
+      const parts = [`node=${pod.spec.nodeName ?? '<none>'}`];
+      if (scheduled) {
+        parts.push(`scheduled=${scheduled.status}${scheduled.message ? ` (${scheduled.message})` : ''}`);
+      }
+      if (ready) {
+        parts.push(`ready=${ready.status}${ready.message ? ` (${ready.message})` : ''}`);
+      }
+      if (waiting.length > 0) {
+        parts.push(`waiting=${waiting.join(',')}`);
+      }
+      console.error(`${pod.metadata.name}: ${parts.join(' ')}`);
+    }
     const describe = await kubectl([
       '-n',
       previewNamespace(pr),

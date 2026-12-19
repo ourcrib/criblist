@@ -53,9 +53,12 @@ spec:
             timeoutSeconds: 5
             failureThreshold: 6
           resources:
+            # nginx serving static files needs about 10 Mi; 16 Mi leaves room
+            # without reserving a tier's worth of the node for it.
+            # See "Requests" in the README.
             requests:
-              cpu: 25m
-              memory: 64Mi
+              cpu: 20m
+              memory: 16Mi
             limits:
               cpu: 200m
               memory: 128Mi
