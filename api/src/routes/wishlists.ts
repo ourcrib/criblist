@@ -19,6 +19,7 @@ import { z } from 'zod';
 import { createHash, randomBytes } from 'node:crypto';
 import type { AuthEnv } from '../auth';
 import type { SqliteFacade } from '../db-core';
+import { NAMESPACE_HOUSEHOLD_ID } from '../db-core';
 import { getFamilyClient } from '../namespaces';
 import { baseUrl } from '../mail';
 import { recordActivity } from '../activity';
@@ -45,6 +46,27 @@ import {
 
 function visible(visibility: unknown, ownerUserId: unknown, userId: string): boolean {
   return visibility === 'family' || ownerUserId === userId;
+}
+
+async function familyRole(db: SqliteFacade, userId: string): Promise<string | null> {
+  const res = await db.execute({
+    sql: 'SELECT role FROM user_households WHERE user_id = ? AND household_id = ? LIMIT 1',
+    args: [userId, NAMESPACE_HOUSEHOLD_ID],
+  });
+  const row = res.rows[0];
+  return row ? String(row.role) : null;
+}
+
+/**
+ * Publishing a list, or changing what a published list shows, is restricted to
+ * the list's owner and the family owner/admin. A plain member who can merely
+ * *see* a shared list must not be able to turn on a public link (or regenerate
+ * one) and expose it to the internet. Revoke is deliberately *not* gated this
+ * way: any visible member can turn a public link off, which only reduces
+ * exposure.
+ */
+function canManageSharing(role: string | null, ownerUserId: string, userId: string): boolean {
+  return role === 'owner' || role === 'admin' || ownerUserId === userId;
 }
 
 function parseIds(raw: unknown): number[] {
@@ -106,6 +128,9 @@ wishlistShareRoutes.post(
     const list = res.rows[0] as any;
     if (!list || !visible(list.visibility, list.owner_user_id, userId)) {
       return c.json({ error: 'List not found' }, 404);
+    }
+    if (!canManageSharing(await familyRole(db, userId), String(list.owner_user_id), userId)) {
+      return c.json({ error: 'Only the list owner or a family owner/admin can share this list' }, 403);
     }
 
     const body = c.req.valid('json');
@@ -177,6 +202,9 @@ wishlistShareRoutes.patch(
     if (!list || !visible(list.visibility, list.owner_user_id, userId)) {
       return c.json({ error: 'List not found' }, 404);
     }
+    if (!canManageSharing(await familyRole(db, userId), String(list.owner_user_id), userId)) {
+      return c.json({ error: 'Only the list owner or a family owner/admin can change this share' }, 403);
+    }
 
     const body = c.req.valid('json');
     const sets: string[] = [];
@@ -220,6 +248,8 @@ wishlistShareRoutes.delete('/lists/:id{[0-9]+}/share', async (c) => {
     return c.json({ error: 'List not found' }, 404);
   }
 
+  // Revoke stays member-wide (see canManageSharing): turning a public link off
+  // only reduces exposure, so any member who can see the list may do it.
   await revokeWishlistSharesForList(familyId, id);
   await db.execute({
     sql: `UPDATE lists
@@ -389,7 +419,11 @@ async function buildPublicPayload(ctx: PublicListContext, secretHashes: Set<stri
 
   const taskRows = (
     await db.execute({
-      sql: 'SELECT * FROM tasks WHERE list_id = ? ORDER BY position, id',
+      // Only family-visible items are published on a guest link. A task the
+      // owner marked private — even one in this very list — never leaves through
+      // the unauthenticated /api/wish/:token payload, and the counts below are
+      // derived from this same filtered set.
+      sql: "SELECT * FROM tasks WHERE list_id = ? AND visibility = 'family' ORDER BY position, id",
       args: [listId],
     })
   ).rows as any[];
@@ -478,7 +512,9 @@ publicWishlistRoutes.post(
 
     const taskId = Number(c.req.param('taskId'));
     const taskRes = await db.execute({
-      sql: 'SELECT * FROM tasks WHERE id = ? AND list_id = ? LIMIT 1',
+      // Guarded the same way as the public payload: a private task is never
+      // reachable through a guest link, even by guessing its id.
+      sql: "SELECT * FROM tasks WHERE id = ? AND list_id = ? AND visibility = 'family' LIMIT 1",
       args: [taskId, Number(list.id)],
     });
     const task = taskRes.rows[0] as any;
@@ -530,7 +566,9 @@ publicWishlistRoutes.post(
 
     const taskId = Number(c.req.param('taskId'));
     const taskRes = await db.execute({
-      sql: 'SELECT * FROM tasks WHERE id = ? AND list_id = ? LIMIT 1',
+      // Guarded the same way as the public payload: a private task is never
+      // reachable through a guest link, even by guessing its id.
+      sql: "SELECT * FROM tasks WHERE id = ? AND list_id = ? AND visibility = 'family' LIMIT 1",
       args: [taskId, Number(list.id)],
     });
     const task = taskRes.rows[0] as any;
