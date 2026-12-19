@@ -77,7 +77,7 @@ export const templateTaskSchema = z.object({
   priority: z.enum(['low', 'normal', 'high', 'urgent']).default('normal'),
   labels: z.array(z.string().trim().min(1).max(60)).default([]),
   /** Portable custom field values keyed by field `key` (e.g. `{ cost: 65 }`). */
-  customFields: z.record(templateFieldValueSchema).default({}),
+  customFields: z.record(z.string(), templateFieldValueSchema).default({}),
   columnIndex: z.number().int().min(0).nullish(),
   dueOffsetDays: z.number().int().min(-365).max(3650).nullish(),
   subtasks: z.array(templateSubtaskSchema).default([]),

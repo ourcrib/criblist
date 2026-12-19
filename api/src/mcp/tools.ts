@@ -705,7 +705,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
         visibility: VISIBILITY.optional().describe('private | family (defaults to the parent list/project)'),
         labels: z.array(z.string()).optional().describe('Labels to attach'),
         custom_fields: z
-          .record(CUSTOM_FIELD_VALUE)
+          .record(z.string(), CUSTOM_FIELD_VALUE)
           .optional()
           .describe('Custom field values keyed by field id, slug key (e.g. "cost"), or field name (e.g. "Cost")'),
         subtasks: z.array(z.string()).optional().describe('Subtask titles to create with the task'),
@@ -808,7 +808,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
         add_labels: z.array(z.string()).optional().describe('Add labels, skipping any that already exist (case-insensitive)'),
         remove_labels: z.array(z.string()).optional().describe('Remove labels by name (case-insensitive)'),
         custom_fields: z
-          .record(CUSTOM_FIELD_VALUE)
+          .record(z.string(), CUSTOM_FIELD_VALUE)
           .optional()
           .describe('Merge custom field values keyed by field id, key, or name (pass null to clear a field)'),
         visibility: VISIBILITY.optional(),

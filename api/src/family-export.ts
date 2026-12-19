@@ -155,7 +155,7 @@ const taskSchema = z.object({
   dueDate: nullableString,
   recurrenceRule: nullableString,
   labels: z.array(z.string()).default([]),
-  customFields: z.record(customFieldValueSchema).default({}),
+  customFields: z.record(z.string(), customFieldValueSchema).default({}),
   completed: z.boolean().default(false),
   completedAt: nullableString,
   completedByUserId: nullableString,

@@ -80,7 +80,7 @@ const SORT_MODE = z.enum(['manual', 'label', 'due', 'priority', 'alpha']);
 const COLUMN_ROLE = z.enum(['default', 'done', 'rejected']);
 const CUSTOM_FIELD_TYPE = z.enum(CUSTOM_FIELD_TYPES);
 const customFieldValueSchema = z.union([z.string(), z.number(), z.boolean(), z.null()]);
-const customFieldValuesSchema = z.record(customFieldValueSchema);
+const customFieldValuesSchema = z.record(z.string(), customFieldValueSchema);
 
 const columnInputSchema = z.object({
   title: z.string().min(1),
