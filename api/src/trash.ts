@@ -13,6 +13,7 @@ import { ensureRegistry, getFamilyClient } from './namespaces';
 import { log } from './logger';
 import { isoNow, listShape, projectShape } from './workspace-core';
 import { pruneActivity, recordActivity } from './activity';
+import { containerVisible, visibilityClause } from './visibility';
 
 export const DEFAULT_TRASH_RETENTION_DAYS = 7;
 export const MIN_TRASH_RETENTION_DAYS = 1;
@@ -136,15 +137,26 @@ function daysRemaining(purgeAt: string): number {
   return Math.max(0, Math.ceil((new Date(purgeAt).getTime() - Date.now()) / (24 * 60 * 60 * 1000)));
 }
 
-async function taskCountFor(db: SqliteFacade, kind: TrashKind, id: number): Promise<number> {
+async function taskCountFor(db: SqliteFacade, kind: TrashKind, id: number, userId: string): Promise<number> {
+  // The count is scoped to the tasks this caller would see if the container were
+  // restored — family-visible tasks plus their own private ones. A hidden
+  // (another member's private) task is never counted, so the badge never leaks a
+  // count of rows the caller cannot access.
   const res =
     kind === 'project'
       ? await db.execute({
           sql: `SELECT COUNT(*) AS cnt FROM tasks
-                WHERE project_id = ? OR list_id IN (SELECT id FROM lists WHERE project_id = ?)`,
-          args: [id, id],
+                WHERE ${visibilityClause(userId)}
+                  AND (project_id = ? OR list_id IN (
+                        SELECT id FROM lists WHERE project_id = ? AND ${visibilityClause(userId)}
+                      ))`,
+          args: [userId, id, id, userId],
         })
-      : await db.execute({ sql: 'SELECT COUNT(*) AS cnt FROM tasks WHERE list_id = ?', args: [id] });
+      : await db.execute({
+          sql: `SELECT COUNT(*) AS cnt FROM tasks
+                WHERE ${visibilityClause(userId)} AND list_id = ?`,
+          args: [userId, id],
+        });
   return Number((res.rows[0] as any)?.cnt ?? 0);
 }
 
@@ -198,17 +210,21 @@ export async function listTrash(
   const lists = await db.execute({
     sql: `SELECT l.*, u.first_name AS deleter_first_name, u.last_name AS deleter_last_name
           FROM lists l LEFT JOIN users u ON u.id = l.deleted_by_user_id
-          WHERE l.deleted_at IS NOT NULL AND (l.visibility = 'family' OR l.owner_user_id = ?)
+          WHERE l.deleted_at IS NOT NULL
+            AND (l.project_id IS NULL OR l.project_id IN (
+                  SELECT id FROM projects WHERE ${visibilityClause(userId)}
+                ))
+            AND ${visibilityClause(userId)}
           ORDER BY l.deleted_at DESC, l.id DESC`,
-    args: [userId],
+    args: [userId, userId],
   });
 
   const items: TrashItem[] = [];
   for (const row of projects.rows as any[]) {
-    items.push(trashItem('project', row, retentionDays, await taskCountFor(db, 'project', Number(row.id))));
+    items.push(trashItem('project', row, retentionDays, await taskCountFor(db, 'project', Number(row.id), userId)));
   }
   for (const row of lists.rows as any[]) {
-    items.push(trashItem('list', row, retentionDays, await taskCountFor(db, 'list', Number(row.id))));
+    items.push(trashItem('list', row, retentionDays, await taskCountFor(db, 'list', Number(row.id), userId)));
   }
   items.sort((a, b) => (a.deletedAt < b.deletedAt ? 1 : a.deletedAt > b.deletedAt ? -1 : b.id - a.id));
   return { items, retentionDays };
@@ -232,10 +248,11 @@ export async function listArchived(db: SqliteFacade, userId: string): Promise<Ar
           WHERE archived_at IS NOT NULL AND deleted_at IS NULL
             AND (project_id IS NULL OR project_id IN (
                   SELECT id FROM projects WHERE deleted_at IS NULL AND archived_at IS NULL
+                    AND ${visibilityClause(userId)}
                 ))
-            AND (visibility = 'family' OR owner_user_id = ?)
+            AND ${visibilityClause(userId)}
           ORDER BY archived_at DESC, id DESC`,
-    args: [userId],
+    args: [userId, userId],
   });
 
   const items: ArchivedItem[] = [];
@@ -250,7 +267,7 @@ export async function listArchived(db: SqliteFacade, userId: string): Promise<Ar
       icon: row.icon ?? null,
       color: row.color ?? null,
       archivedAt: String(row.archived_at),
-      taskCount: await taskCountFor(db, 'project', Number(row.id)),
+      taskCount: await taskCountFor(db, 'project', Number(row.id), userId),
     });
   }
   for (const row of lists.rows as any[]) {
@@ -265,7 +282,7 @@ export async function listArchived(db: SqliteFacade, userId: string): Promise<Ar
       icon: row.icon ?? null,
       color: row.color ?? null,
       archivedAt: String(row.archived_at),
-      taskCount: await taskCountFor(db, 'list', Number(row.id)),
+      taskCount: await taskCountFor(db, 'list', Number(row.id), userId),
     });
   }
   items.sort((a, b) => (a.archivedAt < b.archivedAt ? 1 : a.archivedAt > b.archivedAt ? -1 : b.id - a.id));
@@ -284,6 +301,9 @@ export async function softDeleteContainer(
   const row = existing.rows[0] as any;
   if (!row) return null;
   if (row.visibility !== 'family' && row.owner_user_id !== userId) return null;
+  if (!(await containerVisible(db, userId, { projectId: row.project_id == null ? null : Number(row.project_id) }))) {
+    return null;
+  }
 
   const deletedAt = row.deleted_at ? String(row.deleted_at) : isoNow();
   await db.execute({
@@ -298,6 +318,7 @@ export async function softDeleteContainer(
     summary: `moved the ${kind} “${row.title}” to Recently deleted`,
     visibility: row.visibility === 'private' ? 'private' : 'family',
     ownerUserId: String(row.owner_user_id),
+    container: kind === 'list' ? { projectId: row.project_id == null ? null : Number(row.project_id) } : undefined,
     metadata: { title: row.title, kind },
   });
   const retentionDays = await getTrashRetentionDays(db);
@@ -323,6 +344,9 @@ export async function restoreContainer(
   if (row.visibility !== 'family' && row.owner_user_id !== userId) {
     return { error: `${kind === 'project' ? 'Project' : 'List'} not found in the trash`, status: 404 };
   }
+  if (!(await containerVisible(db, userId, { projectId: row.project_id == null ? null : Number(row.project_id) }))) {
+    return { error: `${kind === 'project' ? 'Project' : 'List'} not found in the trash`, status: 404 };
+  }
 
   if (kind === 'list' && row.project_id !== null && row.project_id !== undefined) {
     const parent = await db.execute({
@@ -346,6 +370,7 @@ export async function restoreContainer(
     summary: `restored the ${kind} “${row.title}” from Recently deleted`,
     visibility: row.visibility === 'private' ? 'private' : 'family',
     ownerUserId: String(row.owner_user_id),
+    container: kind === 'list' ? { projectId: row.project_id == null ? null : Number(row.project_id) } : undefined,
     metadata: { title: row.title, kind },
   });
   const fresh = await db.execute({ sql: `SELECT * FROM ${table} WHERE id = ? LIMIT 1`, args: [id] });
@@ -366,6 +391,9 @@ export async function purgeContainer(
   const row = existing.rows[0] as any;
   if (!row || !row.deleted_at) return false;
   if (row.visibility !== 'family' && row.owner_user_id !== userId) return false;
+  if (!(await containerVisible(db, userId, { projectId: row.project_id == null ? null : Number(row.project_id) }))) {
+    return false;
+  }
   await db.execute({ sql: `DELETE FROM ${table} WHERE id = ?`, args: [id] });
   await recordActivity(db, {
     actorUserId: userId,
@@ -375,6 +403,7 @@ export async function purgeContainer(
     summary: `permanently deleted the ${kind} “${row.title}”`,
     visibility: row.visibility === 'private' ? 'private' : 'family',
     ownerUserId: String(row.owner_user_id),
+    container: kind === 'list' ? { projectId: row.project_id == null ? null : Number(row.project_id) } : undefined,
     metadata: { title: row.title, kind },
   });
   return true;

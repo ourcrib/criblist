@@ -26,6 +26,7 @@ import {
   taskShape,
 } from './workspace-core';
 import { parseBlueprint, templateBlueprintSchema } from './templates';
+import { visibilityClause } from './visibility';
 
 export const FAMILY_EXPORT_FORMAT = 'criblist-family-export';
 export const FAMILY_EXPORT_VERSION = 1;
@@ -276,40 +277,66 @@ export async function buildFamilyExport(
   const now = options.now ?? new Date();
 
   // The visibility predicate is parameterized: `?` is the JWT userId, never
-  // interpolated. Column and subtask visibility is derived from their parent,
-  // exactly as the bootstrap snapshot does it.
+  // interpolated. A non-owner export also hides rows whose parent container is
+  // private to another member — the same nested-visibility rule the bootstrap
+  // snapshot applies — so a task in a list that was flipped private never leaves
+  // the building. (No liveness filter here: trash and archives are exported too.)
   const projectSql = options.includePrivate
     ? 'SELECT * FROM projects ORDER BY position, id'
-    : "SELECT * FROM projects WHERE (visibility = 'family' OR owner_user_id = ?) ORDER BY position, id";
+    : `SELECT * FROM projects WHERE ${visibilityClause(userId)} ORDER BY position, id`;
   const listSql = options.includePrivate
     ? 'SELECT * FROM lists ORDER BY position, id'
-    : "SELECT * FROM lists WHERE (visibility = 'family' OR owner_user_id = ?) ORDER BY position, id";
+    : `SELECT * FROM lists
+        WHERE ${visibilityClause(userId)}
+          AND (project_id IS NULL OR project_id IN (
+                SELECT id FROM projects WHERE ${visibilityClause(userId)}
+              ))
+        ORDER BY position, id`;
   const taskSql = options.includePrivate
     ? 'SELECT * FROM tasks ORDER BY position, id'
-    : "SELECT * FROM tasks WHERE (visibility = 'family' OR owner_user_id = ?) ORDER BY position, id";
+    : `SELECT * FROM tasks
+        WHERE ${visibilityClause(userId)}
+          AND (list_id IS NULL OR list_id IN (
+                SELECT id FROM lists
+                WHERE ${visibilityClause(userId)}
+                  AND (project_id IS NULL OR project_id IN (
+                        SELECT id FROM projects WHERE ${visibilityClause(userId)}
+                      ))
+              ))
+          AND (project_id IS NULL OR project_id IN (
+                SELECT id FROM projects WHERE ${visibilityClause(userId)}
+              ))
+        ORDER BY position, id`;
   const templateSql = options.includePrivate
     ? 'SELECT * FROM templates ORDER BY position, id'
-    : "SELECT * FROM templates WHERE (visibility = 'family' OR owner_user_id = ?) ORDER BY position, id";
+    : `SELECT * FROM templates WHERE ${visibilityClause(userId)} ORDER BY position, id`;
   const customFieldSql = options.includePrivate
     ? 'SELECT * FROM custom_fields ORDER BY position, id'
-    : "SELECT * FROM custom_fields WHERE (visibility = 'family' OR owner_user_id = ?) ORDER BY position, id";
-  const args = options.includePrivate ? [] : [userId];
+    : `SELECT * FROM custom_fields WHERE ${visibilityClause(userId)} ORDER BY position, id`;
   const feedSql = options.includePrivate
     ? 'SELECT * FROM calendar_feeds ORDER BY id'
     : "SELECT * FROM calendar_feeds WHERE (share_mode IN ('busy_only', 'family') OR owner_user_id = ?) ORDER BY id";
+
+  // Each container subquery contributes its own `?`, so a non-owner read binds
+  // userId once per predicate, in the order the fragments appear above.
+  const projectArgs = options.includePrivate ? [] : [userId];
+  const listArgs = options.includePrivate ? [] : [userId, userId];
+  const taskArgs = options.includePrivate ? [] : [userId, userId, userId, userId];
+  const templateArgs = options.includePrivate ? [] : [userId];
+  const customFieldArgs = options.includePrivate ? [] : [userId];
   const feedArgs = options.includePrivate ? [] : [userId];
 
   const [projectRes, listRes, taskRes, memberRes, templateRes, customFieldRes, feedRes, householdRes] = await Promise.all([
-    db.execute({ sql: projectSql, args }),
-    db.execute({ sql: listSql, args }),
-    db.execute({ sql: taskSql, args }),
+    db.execute({ sql: projectSql, args: projectArgs }),
+    db.execute({ sql: listSql, args: listArgs }),
+    db.execute({ sql: taskSql, args: taskArgs }),
     db.execute({
       sql: `SELECT id, name, member_type, email, avatar, color, user_id
             FROM family_members WHERE household_id = ? ORDER BY id`,
       args: [NAMESPACE_HOUSEHOLD_ID],
     }),
-    db.execute({ sql: templateSql, args }),
-    db.execute({ sql: customFieldSql, args }),
+    db.execute({ sql: templateSql, args: templateArgs }),
+    db.execute({ sql: customFieldSql, args: customFieldArgs }),
     db.execute({ sql: feedSql, args: feedArgs }),
     db.execute({
       sql: 'SELECT timezone FROM households WHERE id = ? LIMIT 1',

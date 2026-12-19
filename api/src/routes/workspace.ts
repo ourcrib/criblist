@@ -54,9 +54,11 @@ import {
   listActivity,
   recordActivity,
   syncActivityVisibility,
+  syncNestedActivityVisibility,
   userDisplayName,
   type ActivityEntityType,
 } from '../activity';
+import { containerVisible, visibilityClause } from '../visibility';
 
 const workspaceRoutes = new Hono<AuthEnv>();
 
@@ -114,6 +116,21 @@ function canManageTrash(role: string | null): boolean {
 async function loadTask(db: SqliteFacade, id: number): Promise<any | null> {
   const res = await db.execute({ sql: 'SELECT * FROM tasks WHERE id = ? LIMIT 1', args: [id] });
   return res.rows[0] ?? null;
+}
+
+/** The container a task row is nested under, normalized to nullable numbers. */
+function taskContainer(task: any): { listId: number | null; projectId: number | null } {
+  return {
+    listId: task?.list_id == null ? null : Number(task.list_id),
+    projectId: task?.project_id == null ? null : Number(task.project_id),
+  };
+}
+
+/** A task a caller may touch: its own visibility *and* its container's. */
+async function taskVisible(db: SqliteFacade, userId: string, task: any): Promise<boolean> {
+  if (!task) return false;
+  if (!visible(task.visibility, task.owner_user_id, userId)) return false;
+  return containerVisible(db, userId, taskContainer(task));
 }
 
 async function loadSubtask(db: SqliteFacade, id: number): Promise<any | null> {
@@ -354,10 +371,11 @@ workspaceRoutes.get('/bootstrap', async (c) => {
           WHERE deleted_at IS NULL AND archived_at IS NULL
             AND (project_id IS NULL OR project_id IN (
                   SELECT id FROM projects WHERE deleted_at IS NULL AND archived_at IS NULL
+                    AND ${visibilityClause(userId)}
                 ))
-            AND (visibility = 'family' OR owner_user_id = ?)
+            AND ${visibilityClause(userId)}
           ORDER BY position, id`,
-    args: [userId],
+    args: [userId, userId],
   });
   const taskRes = await db.execute({
     sql: `SELECT * FROM tasks
@@ -366,14 +384,17 @@ workspaceRoutes.get('/bootstrap', async (c) => {
                   WHERE deleted_at IS NULL AND archived_at IS NULL
                     AND (project_id IS NULL OR project_id IN (
                       SELECT id FROM projects WHERE deleted_at IS NULL AND archived_at IS NULL
+                        AND ${visibilityClause(userId)}
                     ))
+                    AND ${visibilityClause(userId)}
                 ))
             AND (project_id IS NULL OR project_id IN (
                   SELECT id FROM projects WHERE deleted_at IS NULL AND archived_at IS NULL
+                    AND ${visibilityClause(userId)}
                 ))
-            AND (visibility = 'family' OR owner_user_id = ?)
+            AND ${visibilityClause(userId)}
           ORDER BY position, id`,
-    args: [userId],
+    args: [userId, userId, userId, userId],
   });
 
   // Columns are visible when their parent list/project is visible.
@@ -740,6 +761,11 @@ workspaceRoutes.patch(
     if (Object.keys(body).length > 0) {
       if (body.visibility !== undefined && body.visibility !== project.visibility) {
         await syncActivityVisibility(db, 'project', id, nextVisibility, String(project.owner_user_id));
+        // Hide the activity of everything nested under the project too. Flip-back
+        // is deliberately not reversed — see syncNestedActivityVisibility.
+        if (nextVisibility === 'private') {
+          await syncNestedActivityVisibility(db, 'project', id);
+        }
       }
       let action = 'project.updated';
       let summary = `updated the project “${title}”`;
@@ -853,6 +879,7 @@ workspaceRoutes.post(
       summary: `created the list “${body.title}”`,
       visibility: (body.visibility ?? inheritedVisibility ?? 'family') as 'private' | 'family',
       ownerUserId: userId,
+      container: { projectId },
       metadata: { title: body.title, projectId },
     });
     return c.json({ list: { ...listShape(res.rows[0]), columns: cols.rows.map((r) => columnShape(r)) } }, 201);
@@ -885,6 +912,12 @@ workspaceRoutes.patch(
     const list = res.rows[0] as any;
     if (!list) return c.json({ error: 'List not found' }, 404);
     if (!visible(list.visibility, list.owner_user_id, userId)) return c.json({ error: 'List not found' }, 404);
+    // The list's parent project must also be visible: a guessed id must not let a
+    // caller mutate (or move out of) a list hidden inside another member's
+    // private project.
+    if (!(await containerVisible(db, userId, { projectId: list.project_id == null ? null : Number(list.project_id) }))) {
+      return c.json({ error: 'List not found' }, 404);
+    }
 
     const body = c.req.valid('json');
     const targetVisibility = body.visibility ?? (list.visibility as 'private' | 'family');
@@ -943,6 +976,11 @@ workspaceRoutes.patch(
     if (Object.keys(body).length > 0) {
       if (body.visibility !== undefined && body.visibility !== list.visibility) {
         await syncActivityVisibility(db, 'list', id, nextVisibility, String(list.owner_user_id));
+        // Hide the activity of everything nested under the list too. Flip-back is
+        // deliberately not reversed — see syncNestedActivityVisibility.
+        if (nextVisibility === 'private') {
+          await syncNestedActivityVisibility(db, 'list', id);
+        }
       }
       let action = 'list.updated';
       let summary = `updated the list “${title}”`;
@@ -965,6 +1003,7 @@ workspaceRoutes.patch(
         summary,
         visibility: nextVisibility,
         ownerUserId: String(list.owner_user_id),
+        container: { projectId: list.project_id == null ? null : Number(list.project_id) },
         metadata: { title },
       });
     }
@@ -1257,6 +1296,7 @@ workspaceRoutes.post(
       summary: `created the task “${body.title}”`,
       visibility: body.visibility ?? parent.visibility,
       ownerUserId: userId,
+      container: { listId, projectId: parent.projectId },
       metadata: { title: body.title, listId, projectId: parent.projectId },
     });
     return c.json({ task: await fullTask(db, id, visibleFieldIds) }, 201);
@@ -1293,6 +1333,17 @@ workspaceRoutes.patch(
     const task = await loadTask(db, id);
     if (!task) return c.json({ error: 'Task not found' }, 404);
     if (!visible(task.visibility, task.owner_user_id, userId)) return c.json({ error: 'Task not found' }, 404);
+    // The task's container must also be visible: a guessed id must not let a
+    // member mutate (or move out of) a family task hidden inside another member's
+    // private list or project.
+    if (
+      !(await containerVisible(db, userId, {
+        listId: task.list_id == null ? null : Number(task.list_id),
+        projectId: task.project_id == null ? null : Number(task.project_id),
+      }))
+    ) {
+      return c.json({ error: 'Task not found' }, 404);
+    }
 
     const body = c.req.valid('json');
     const sets: string[] = [];
@@ -1443,6 +1494,10 @@ workspaceRoutes.patch(
         summary,
         visibility: nextVisibility,
         ownerUserId: String(task.owner_user_id),
+        container: {
+          listId: task.list_id == null ? null : Number(task.list_id),
+          projectId: task.project_id == null ? null : Number(task.project_id),
+        },
         metadata: { title },
       });
     }
@@ -1458,6 +1513,14 @@ workspaceRoutes.delete('/tasks/:id{[0-9]+}', async (c) => {
   const task = await loadTask(db, id);
   if (!task) return c.json({ error: 'Task not found' }, 404);
   if (!visible(task.visibility, task.owner_user_id, userId)) return c.json({ error: 'Task not found' }, 404);
+  if (
+    !(await containerVisible(db, userId, {
+      listId: task.list_id == null ? null : Number(task.list_id),
+      projectId: task.project_id == null ? null : Number(task.project_id),
+    }))
+  ) {
+    return c.json({ error: 'Task not found' }, 404);
+  }
   await db.execute({ sql: 'DELETE FROM tasks WHERE id = ?', args: [id] });
   await recordActivity(db, {
     actorUserId: userId,
@@ -1467,6 +1530,10 @@ workspaceRoutes.delete('/tasks/:id{[0-9]+}', async (c) => {
     summary: `deleted the task “${task.title}”`,
     visibility: task.visibility === 'private' ? 'private' : 'family',
     ownerUserId: String(task.owner_user_id),
+    container: {
+      listId: task.list_id == null ? null : Number(task.list_id),
+      projectId: task.project_id == null ? null : Number(task.project_id),
+    },
     metadata: { title: task.title },
   });
   return c.json({ message: 'Task deleted' });
@@ -1483,8 +1550,7 @@ workspaceRoutes.post(
     const userId = c.get('userId');
     const taskId = Number(c.req.param('id'));
     const task = await loadTask(db, taskId);
-    if (!task) return c.json({ error: 'Task not found' }, 404);
-    if (!visible(task.visibility, task.owner_user_id, userId)) return c.json({ error: 'Task not found' }, 404);
+    if (!(await taskVisible(db, userId, task))) return c.json({ error: 'Task not found' }, 404);
 
     const body = c.req.valid('json');
     const id = await createSubtask(db, taskId, body.title, body.position ?? 0);
@@ -1497,6 +1563,7 @@ workspaceRoutes.post(
       summary: `added the step “${body.title}” to “${task.title}”`,
       visibility: task.visibility === 'private' ? 'private' : 'family',
       ownerUserId: String(task.owner_user_id),
+      container: taskContainer(task),
       metadata: { title: body.title, taskId, taskTitle: task.title },
     });
     return c.json({ subtask: subtaskShape(fresh.rows[0]), task: await fullTask(db, taskId) }, 201);
@@ -1520,7 +1587,7 @@ workspaceRoutes.patch(
     const subtask = await loadSubtask(db, subtaskId);
     if (!subtask) return c.json({ error: 'Subtask not found' }, 404);
     const task = await loadTask(db, Number(subtask.task_id));
-    if (!task || !visible(task.visibility, task.owner_user_id, userId)) return c.json({ error: 'Subtask not found' }, 404);
+    if (!(await taskVisible(db, userId, task))) return c.json({ error: 'Subtask not found' }, 404);
 
     const body = c.req.valid('json');
     const sets: string[] = [];
@@ -1559,6 +1626,7 @@ workspaceRoutes.patch(
         summary,
         visibility: task.visibility === 'private' ? 'private' : 'family',
         ownerUserId: String(task.owner_user_id),
+        container: taskContainer(task),
         metadata: { title, taskId: Number(subtask.task_id), taskTitle: task.title },
       });
     }
@@ -1574,7 +1642,7 @@ workspaceRoutes.delete('/subtasks/:subtaskId{[0-9]+}', async (c) => {
   const subtask = await loadSubtask(db, subtaskId);
   if (!subtask) return c.json({ error: 'Subtask not found' }, 404);
   const task = await loadTask(db, Number(subtask.task_id));
-  if (!task || !visible(task.visibility, task.owner_user_id, userId)) return c.json({ error: 'Subtask not found' }, 404);
+  if (!(await taskVisible(db, userId, task))) return c.json({ error: 'Subtask not found' }, 404);
   await db.execute({ sql: 'DELETE FROM subtasks WHERE id = ?', args: [subtaskId] });
   await recordActivity(db, {
     actorUserId: userId,
@@ -1584,6 +1652,7 @@ workspaceRoutes.delete('/subtasks/:subtaskId{[0-9]+}', async (c) => {
     summary: `deleted the step “${subtask.title}” from “${task.title}”`,
     visibility: task.visibility === 'private' ? 'private' : 'family',
     ownerUserId: String(task.owner_user_id),
+    container: taskContainer(task),
     metadata: { title: subtask.title, taskId: Number(subtask.task_id), taskTitle: task.title },
   });
   return c.json({ message: 'Subtask deleted' });
@@ -1599,8 +1668,7 @@ workspaceRoutes.delete('/subtasks/:subtaskId{[0-9]+}', async (c) => {
  */
 async function loadVisibleTask(db: SqliteFacade, taskId: number, userId: string): Promise<any | null> {
   const task = await loadTask(db, taskId);
-  if (!task) return null;
-  if (!visible(task.visibility, task.owner_user_id, userId)) return null;
+  if (!(await taskVisible(db, userId, task))) return null;
   return task;
 }
 
@@ -1657,6 +1725,7 @@ workspaceRoutes.post(
       summary: `left a note on “${task.title}”`,
       visibility: task.visibility === 'private' ? 'private' : 'family',
       ownerUserId: String(task.owner_user_id),
+      container: taskContainer(task),
       metadata: { title: task.title, transition: input.transition ?? null },
     });
     const fresh = await db.execute({ sql: 'SELECT * FROM task_comments WHERE id = ?', args: [res.lastInsertRowid] });
@@ -1682,6 +1751,7 @@ workspaceRoutes.delete('/comments/:commentId{[0-9]+}', async (c) => {
     summary: `removed a note on “${task.title}”`,
     visibility: task.visibility === 'private' ? 'private' : 'family',
     ownerUserId: String(task.owner_user_id),
+    container: taskContainer(task),
     metadata: { title: task.title },
   });
   return c.json({ message: 'Comment deleted' });

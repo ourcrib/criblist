@@ -1008,3 +1008,266 @@ describe('Container sort modes', () => {
     expect(boot.body.lists.find((l: any) => l.id === listId).sortMode).toBe('priority');
   });
 });
+
+// ── Container visibility hides nested rows read-time ────────────────────────
+//
+// Flipping a list or project to `private` must hide its nested rows (tasks,
+// subtasks, lists-under-project) from other members — not merely the container
+// row itself. Regression coverage for the read-time nested-visibility rule.
+describe('container privacy hides nested rows read-time', () => {
+  it('flipping a family list private hides its tasks from the other member everywhere', async () => {
+    const list = await req('POST', '/api/v1/lists', {
+      token: A.token,
+      body: { title: 'Flip to private list', visibility: 'family' },
+    });
+    const listId = list.body.list.id;
+    const task = await req('POST', '/api/v1/tasks', {
+      token: A.token,
+      body: { title: 'Nested family task', listId },
+    });
+    const taskId = task.body.task.id;
+
+    // Before the flip, the member sees the list and its task.
+    let bootB = await req('GET', '/api/v1/bootstrap', { token: B.token });
+    expect(bootB.body.lists.find((l: any) => l.id === listId)).toBeTruthy();
+    expect(bootB.body.tasks.find((t: any) => t.id === taskId)).toBeTruthy();
+
+    // Flip the list to private.
+    const flip = await req('PATCH', `/api/v1/lists/${listId}`, {
+      token: A.token,
+      body: { visibility: 'private' },
+    });
+    expect(flip.status).toBe(200);
+
+    // Bootstrap: neither the list nor its task leaks to the member.
+    bootB = await req('GET', '/api/v1/bootstrap', { token: B.token });
+    expect(bootB.body.lists.find((l: any) => l.id === listId)).toBeUndefined();
+    expect(bootB.body.tasks.find((t: any) => t.id === taskId)).toBeUndefined();
+
+    // The owner still sees both.
+    const bootA = await req('GET', '/api/v1/bootstrap', { token: A.token });
+    expect(bootA.body.lists.find((l: any) => l.id === listId)).toBeTruthy();
+    expect(bootA.body.tasks.find((t: any) => t.id === taskId)).toBeTruthy();
+
+    // Activity: the nested task's events are re-tagged private for the member.
+    const actB = await req('GET', '/api/v1/activity?limit=200', { token: B.token });
+    expect(
+      actB.body.events.find(
+        (e: any) => e.entityType === 'task' && e.metadata?.title === 'Nested family task',
+      ),
+    ).toBeUndefined();
+
+    // Export: a non-owner's export omits the list and its nested task.
+    const expB = await req('GET', `/api/v1/families/${A.familyId}/export`, { token: B.token });
+    expect(expB.body.lists.some((l: any) => l.id === listId)).toBe(false);
+    expect(expB.body.tasks.some((t: any) => t.id === taskId)).toBe(false);
+
+    // Flip back to family: bootstrap visibility returns…
+    await req('PATCH', `/api/v1/lists/${listId}`, { token: A.token, body: { visibility: 'family' } });
+    bootB = await req('GET', '/api/v1/bootstrap', { token: B.token });
+    expect(bootB.body.lists.find((l: any) => l.id === listId)).toBeTruthy();
+    expect(bootB.body.tasks.find((t: any) => t.id === taskId)).toBeTruthy();
+
+    // …but the nested task's earlier activity stays private (conservative).
+    const actB2 = await req('GET', '/api/v1/activity?limit=200', { token: B.token });
+    expect(
+      actB2.body.events.find(
+        (e: any) => e.entityType === 'task' && e.metadata?.title === 'Nested family task',
+      ),
+    ).toBeUndefined();
+  });
+
+  it('flipping a project private hides a nested list and its tasks from the other member', async () => {
+    const project = await req('POST', '/api/v1/projects', {
+      token: A.token,
+      body: { title: 'Project becomes private', visibility: 'family' },
+    });
+    const projectId = project.body.project.id;
+    const list = await req('POST', '/api/v1/lists', {
+      token: A.token,
+      body: { title: 'List inside project', visibility: 'family', projectId },
+    });
+    const listId = list.body.list.id;
+    const task = await req('POST', '/api/v1/tasks', {
+      token: A.token,
+      body: { title: 'Deeply nested task', listId },
+    });
+    const taskId = task.body.task.id;
+
+    // Member sees the project, list, and task before the flip.
+    let bootB = await req('GET', '/api/v1/bootstrap', { token: B.token });
+    expect(bootB.body.projects.find((p: any) => p.id === projectId)).toBeTruthy();
+    expect(bootB.body.lists.find((l: any) => l.id === listId)).toBeTruthy();
+    expect(bootB.body.tasks.find((t: any) => t.id === taskId)).toBeTruthy();
+
+    await req('PATCH', `/api/v1/projects/${projectId}`, {
+      token: A.token,
+      body: { visibility: 'private' },
+    });
+
+    // After the flip, the whole subtree hides from the member.
+    bootB = await req('GET', '/api/v1/bootstrap', { token: B.token });
+    expect(bootB.body.projects.find((p: any) => p.id === projectId)).toBeUndefined();
+    expect(bootB.body.lists.find((l: any) => l.id === listId)).toBeUndefined();
+    expect(bootB.body.tasks.find((t: any) => t.id === taskId)).toBeUndefined();
+  });
+
+  it('trash and archive counts only tally tasks the caller may see', async () => {
+    const list = await req('POST', '/api/v1/lists', {
+      token: A.token,
+      body: { title: 'Counted trash list', visibility: 'family' },
+    });
+    const listId = list.body.list.id;
+    // One family task the member can see, one owner-private task they cannot.
+    await req('POST', '/api/v1/tasks', {
+      token: A.token,
+      body: { title: 'Visible family task', listId },
+    });
+    await req('POST', '/api/v1/tasks', {
+      token: A.token,
+      body: { title: 'Owner private task', listId, visibility: 'private' },
+    });
+
+    await req('DELETE', `/api/v1/lists/${listId}`, { token: A.token });
+
+    const trashB = await req('GET', '/api/v1/trash', { token: B.token });
+    const item = trashB.body.items.find((i: any) => i.kind === 'list' && i.id === listId);
+    expect(item).toBeTruthy();
+    expect(item.taskCount).toBe(1);
+  });
+});
+
+// ── Container privacy gates mutations and write-time activity ───────────────
+//
+// Read-side filtering alone is not enough: a guessed id must not let a member
+// mutate (or move out of) a family row hidden inside another member's private
+// container, and activity written after a flip must start private.
+describe('container privacy gates mutations and write-time activity', () => {
+  it('blocks a member from moving or editing a family row out of a private container', async () => {
+    const project = await req('POST', '/api/v1/projects', {
+      token: A.token,
+      body: { title: 'Locked board', visibility: 'private' },
+    });
+    const projectId = project.body.project.id;
+    const list = await req('POST', '/api/v1/lists', {
+      token: A.token,
+      body: { title: 'List in locked board', visibility: 'family', projectId },
+    });
+    const listId = list.body.list.id;
+    const task = await req('POST', '/api/v1/tasks', {
+      token: A.token,
+      body: { title: 'Task in locked board', listId },
+    });
+    const taskId = task.body.task.id;
+
+    // B cannot see the private project, so B cannot yank the nested family rows
+    // out into the open (or edit them).
+    expect(
+      (await req('PATCH', `/api/v1/lists/${listId}`, { token: B.token, body: { projectId: null } })).status,
+    ).toBe(404);
+    expect(
+      (await req('PATCH', `/api/v1/tasks/${taskId}`, { token: B.token, body: { listId: null, projectId: null } })).status,
+    ).toBe(404);
+    expect(
+      (await req('PATCH', `/api/v1/tasks/${taskId}`, { token: B.token, body: { title: 'hijacked' } })).status,
+    ).toBe(404);
+    expect((await req('DELETE', `/api/v1/tasks/${taskId}`, { token: B.token })).status).toBe(404);
+
+    // Nothing moved or became visible to B.
+    const bootB = await req('GET', '/api/v1/bootstrap', { token: B.token });
+    expect(bootB.body.lists.find((l: any) => l.id === listId)).toBeUndefined();
+    // A still owns the list under the locked board.
+    const bootA = await req('GET', '/api/v1/bootstrap', { token: A.token });
+    expect(bootA.body.lists.find((l: any) => l.id === listId)).toBeTruthy();
+  });
+
+  it('blocks a member from subtasking or commenting on a family task in a private container', async () => {
+    const project = await req('POST', '/api/v1/projects', {
+      token: A.token,
+      body: { title: 'Locked board 2', visibility: 'private' },
+    });
+    const projectId = project.body.project.id;
+    const list = await req('POST', '/api/v1/lists', {
+      token: A.token,
+      body: { title: 'List in locked board 2', visibility: 'family', projectId },
+    });
+    const listId = list.body.list.id;
+    const task = await req('POST', '/api/v1/tasks', {
+      token: A.token,
+      body: { title: 'Nested in locked board 2', listId },
+    });
+    const taskId = task.body.task.id;
+
+    expect(
+      (await req('POST', `/api/v1/tasks/${taskId}/subtasks`, { token: B.token, body: { title: 'x' } })).status,
+    ).toBe(404);
+    expect(
+      (await req('POST', `/api/v1/tasks/${taskId}/comments`, { token: B.token, body: { body: 'x' } })).status,
+    ).toBe(404);
+  });
+
+  it("re-tags a nested list's activity when its project is made private", async () => {
+    const project = await req('POST', '/api/v1/projects', {
+      token: A.token,
+      body: { title: 'Activity board', visibility: 'family' },
+    });
+    const projectId = project.body.project.id;
+    const list = await req('POST', '/api/v1/lists', {
+      token: A.token,
+      body: { title: 'Nested list for activity', visibility: 'family', projectId },
+    });
+    const listId = list.body.list.id;
+
+    // The list.created event is family-visible before the flip.
+    let actB = await req('GET', '/api/v1/activity?limit=200', { token: B.token });
+    expect(
+      actB.body.events.find((e: any) => e.action === 'list.created' && e.entityId === String(listId)),
+    ).toBeTruthy();
+
+    await req('PATCH', `/api/v1/projects/${projectId}`, { token: A.token, body: { visibility: 'private' } });
+
+    // After the flip, the nested list's events are re-tagged private too.
+    actB = await req('GET', '/api/v1/activity?limit=200', { token: B.token });
+    expect(
+      actB.body.events.find((e: any) => e.action === 'list.created' && e.entityId === String(listId)),
+    ).toBeUndefined();
+  });
+
+  it('records private activity for a family task created inside a private list', async () => {
+    const list = await req('POST', '/api/v1/lists', {
+      token: A.token,
+      body: { title: 'Private container list', visibility: 'private' },
+    });
+    const listId = list.body.list.id;
+    await req('POST', '/api/v1/tasks', {
+      token: A.token,
+      body: { title: 'Family task in private list', listId, visibility: 'family' },
+    });
+
+    const actB = await req('GET', '/api/v1/activity?limit=200', { token: B.token });
+    expect(
+      actB.body.events.find(
+        (e: any) => e.action === 'task.created' && e.metadata?.title === 'Family task in private list',
+      ),
+    ).toBeUndefined();
+  });
+
+  it('records private activity for a family list created inside a private project', async () => {
+    const project = await req('POST', '/api/v1/projects', {
+      token: A.token,
+      body: { title: 'Private parent', visibility: 'private' },
+    });
+    const projectId = project.body.project.id;
+    await req('POST', '/api/v1/lists', {
+      token: A.token,
+      body: { title: 'Family list in private project', visibility: 'family', projectId },
+    });
+
+    const actB = await req('GET', '/api/v1/activity?limit=200', { token: B.token });
+    expect(
+      actB.body.events.find(
+        (e: any) => e.action === 'list.created' && e.metadata?.title === 'Family list in private project',
+      ),
+    ).toBeUndefined();
+  });
+});
