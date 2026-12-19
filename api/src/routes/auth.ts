@@ -16,6 +16,7 @@ import { getAppSettings, sendMail, baseUrl, effectiveSignup } from '../mail';
 import { renderVerifyEmail, renderPasswordResetEmail } from '../mail-templates';
 import { ensurePlatformAdmin, isPlatformAdmin } from '../authz';
 import { jwtSecret, type AuthEnv } from '../auth';
+import { authRateLimiter } from '../rate-limit';
 
 const authRoutes = new Hono<AuthEnv>();
 
@@ -25,7 +26,7 @@ function newToken(): string {
 
 const registerSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(6),
+  password: z.string().min(8),
   firstName: z.string().min(1),
   lastName: z.string().min(1),
   next: z.string().max(512).optional(),
@@ -41,7 +42,7 @@ const loginSchema = z.object({
 });
 
 const forgotSchema = z.object({ email: z.string().email() });
-const resetSchema = z.object({ token: z.string().min(10), password: z.string().min(6) });
+const resetSchema = z.object({ token: z.string().min(10), password: z.string().min(8) });
 
 type RouteRow = { family_id: string; user_id: string; role: string };
 type FamilyUserRow = {
@@ -54,7 +55,7 @@ type FamilyUserRow = {
 };
 
 // POST /register
-authRoutes.post('/register', zValidator('json', registerSchema), async (c) => {
+authRoutes.post('/register', authRateLimiter(), zValidator('json', registerSchema), async (c) => {
   try {
     const { email, password, firstName, lastName, next, timezone } = c.req.valid('json');
     const normalized = email.toLowerCase().trim();
@@ -177,7 +178,7 @@ authRoutes.get('/verify-email', async (c) => {
 });
 
 // POST /forgot-password — email a reset link (never reveals whether the account exists).
-authRoutes.post('/forgot-password', zValidator('json', forgotSchema), async (c) => {
+authRoutes.post('/forgot-password', authRateLimiter(), zValidator('json', forgotSchema), async (c) => {
   const { email } = c.req.valid('json');
   const normalized = email.toLowerCase().trim();
   const settings = await getAppSettings();
@@ -206,19 +207,19 @@ authRoutes.post('/forgot-password', zValidator('json', forgotSchema), async (c) 
     args: [token, new Date(Date.now() + 3600 * 1000).toISOString(), row.user_id],
   });
 
-  // The token is persisted before sendMail; a broken SMTP config yields a 500
-  // but the link stays valid so operators can still complete the reset.
+  // The token is persisted before sendMail; a broken SMTP config must not turn
+  // this into a 500 that reveals the account exists. Log it and return the same
+  // response an unknown address gets, so the two paths are indistinguishable.
   try {
     await sendMail(settings, normalized, renderPasswordResetEmail({ firstName, url: `${baseUrl()}/login?reset=${token}` }));
   } catch (mailErr) {
     c.get('log').error('password reset email not sent', { event: 'email_password_reset_failed', err: mailErr });
-    return c.json({ error: 'SMTP is not configured — reset emails cannot be sent' }, 500);
   }
   return c.json({ message: 'If that email exists, a reset link has been sent' });
 });
 
 // POST /reset-password — consume a reset token and set a new password.
-authRoutes.post('/reset-password', zValidator('json', resetSchema), async (c) => {
+authRoutes.post('/reset-password', authRateLimiter(), zValidator('json', resetSchema), async (c) => {
   const { token, password } = c.req.valid('json');
   const registry = await ensureRegistry();
   const res = await registry.execute({
@@ -242,7 +243,7 @@ authRoutes.post('/reset-password', zValidator('json', resetSchema), async (c) =>
 });
 
 // POST /login
-authRoutes.post('/login', zValidator('json', loginSchema), async (c) => {
+authRoutes.post('/login', authRateLimiter(), zValidator('json', loginSchema), async (c) => {
   try {
     const { email, password } = c.req.valid('json');
     const normalized = email.toLowerCase().trim();
