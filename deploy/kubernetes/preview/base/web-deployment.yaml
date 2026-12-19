@@ -81,9 +81,12 @@ spec:
             timeoutSeconds: 5
             failureThreshold: 6
           resources:
+            # Deliberately under the tier's real footprint (about 90–105 Mi):
+            # the request reserves scheduler room, the limit caps the pod.
+            # See "Requests" in the README.
             requests:
-              cpu: 25m
-              memory: 96Mi
+              cpu: 20m
+              memory: 40Mi
             limits:
               cpu: 200m
               memory: 256Mi

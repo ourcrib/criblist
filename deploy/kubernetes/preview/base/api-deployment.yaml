@@ -95,9 +95,16 @@ spec:
             timeoutSeconds: 3
             failureThreshold: 6
           resources:
+            # A request is a scheduling reservation, not a cap — the limit
+            # below is. These sit well under what the containers really use
+            # (about 105–130 Mi for the API) so that four or five preview
+            # stacks fit in the node's remaining request budget; a preview
+            # that outgrows its request is the first pod the kubelet evicts
+            # under real pressure, which is the intended order. The numbers and
+            # the reasoning are in the README, under "Requests".
             requests:
-              cpu: 25m
-              memory: 96Mi
+              cpu: 20m
+              memory: 48Mi
             limits:
               cpu: 200m
               memory: 384Mi
