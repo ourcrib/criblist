@@ -1,0 +1,23 @@
+name: Deterministic Audits (Security & Docs)
+
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    # Mondays & Wednesdays 12:00 UTC (before agent digests)
+    - cron: "0 12 * * 1,3"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  security-audit:
+    uses: ourcrib/.github/.github/workflows/security-audit.yml@main
+    with:
+      fail-on-high: false
+
+  docs-audit:
+    uses: ourcrib/.github/.github/workflows/docs-audit.yml@main
+    with:
+      fail-on-high: false
