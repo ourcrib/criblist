@@ -144,6 +144,8 @@ Tap any row or board card to slide open its detail panel:
   shows up in their **Assigned to Me** view) and mark low, normal, high, or
   urgent priority.
 - **Comments** — leave updates or decision notes at the bottom of the panel.
+- **History** — see who added this item, who checked it off, and any moves or
+  changes since — so open shared grocery or chore lists stay easy to follow.
 
 ## Adding custom fields (like Cost or Store)
 

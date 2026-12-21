@@ -52,6 +52,7 @@ import {
 } from '../trash';
 import {
   listActivity,
+  listTaskHistory,
   recordActivity,
   syncActivityVisibility,
   syncNestedActivityVisibility,
@@ -617,15 +618,29 @@ workspaceRoutes.get('/activity', async (c) => {
     q.entityType && ACTIVITY_ENTITY_TYPES.has(q.entityType as ActivityEntityType)
       ? (q.entityType as ActivityEntityType)
       : null;
+  const entityId = q.entityId ?? null;
 
   const page = await listActivity(db, userId, {
     limit,
     before,
     entityType,
+    entityId,
     action: q.action ?? null,
     actorUserId: q.actor ?? null,
   });
   return c.json(page);
+});
+
+// ---------------------------------------------------------------------------
+// Task history — one item's timeline, for "who added this, who checked it off"
+// ---------------------------------------------------------------------------
+workspaceRoutes.get('/tasks/:id{[0-9]+}/activity', async (c) => {
+  const db = c.get('db');
+  const userId = c.get('userId');
+  const id = Number(c.req.param('id'));
+  const history = await listTaskHistory(db, userId, id);
+  if (history === null) return c.json({ error: 'Task not found' }, 404);
+  return c.json({ history });
 });
 
 // ---------------------------------------------------------------------------

@@ -3,7 +3,9 @@
 	// right-hand panel. Edits are optimistic and persisted by the store; the
 	// title / notes / new-label fields keep local state so typing is never
 	// clobbered by a store round-trip.
-	import { X, Trash2, Sun, Star, Check, Plus, Lock, Users, Flag, User as UserIcon, Tag, CalendarDays, ChevronLeft, ChevronRight, Loader2, MessageSquare, Send, Link2, Gift, Eye, EyeOff } from 'lucide-svelte';
+	import { onMount } from 'svelte';
+	import { X, Trash2, Sun, Star, Check, Plus, Lock, Users, Flag, User as UserIcon, Tag, CalendarDays, ChevronLeft, ChevronRight, Loader2, MessageSquare, Send, Link2, Gift, Eye, EyeOff, History, RotateCcw } from 'lucide-svelte';
+	import { tasksAPI, DATA_CHANGED } from '$lib/api';
 	import {
 		allLabels,
 		appStore,
@@ -29,7 +31,7 @@
 		PRIORITY_ORDER,
 		safeHttpUrl
 	} from '$lib/format';
-	import { todayIso, type CustomField, type LabelOption, type Priority } from '$lib/types';
+	import { todayIso, type ActivityEvent, type CustomField, type LabelOption, type Priority } from '$lib/types';
 	import LabelCombobox from './LabelCombobox.svelte';
 
 	export let taskId: number | null = null;
@@ -67,6 +69,9 @@
 	let newComment = '';
 	/** Local string drafts for text/number/currency/url/date custom fields. */
 	let fieldDrafts: Record<string, string> = {};
+	/** One task's merged history timeline (created / completed / moved / …). */
+	let history: ActivityEvent[] = [];
+	let historyTaskId = 0;
 
 	$: if (task && task.id !== lastId) {
 		lastId = task.id;
@@ -81,6 +86,7 @@
 			}
 		}
 		if (task.id > 0) void commentActions.load(task.id);
+		if (task.id > 0) void loadTaskHistory(task.id);
 	}
 
 	function saveTitle() {
@@ -210,6 +216,55 @@
 		void commentActions.add(task.id, newComment);
 		newComment = '';
 	}
+
+	// ── Task history ─────────────────────────────────────────────────────────
+	// A task's timeline: who created it, who checked it off, and the other moves,
+	// assignments and edits recorded along the way. The API merges the task row's
+	// authoritative "created"/"completed" facts with the activity stream so even
+	// an older or restored item still shows who added it.
+	async function loadTaskHistory(id: number) {
+		historyTaskId = id;
+		try {
+			history = await tasksAPI.activity(id);
+		} catch {
+			if (historyTaskId === id) history = [];
+		}
+	}
+
+	function historyIcon(activity: ActivityEvent) {
+		switch (activity.action) {
+			case 'task.created':
+				return Plus;
+			case 'task.completed':
+				return Check;
+			case 'task.reopened':
+				return RotateCcw;
+			case 'task.moved':
+				return ChevronRight;
+			case 'task.assigned':
+			case 'task.unassigned':
+				return UserIcon;
+			case 'task.commented':
+			case 'task.comment_deleted':
+				return MessageSquare;
+			case 'task.visibility_changed':
+				return activity.visibility === 'private' ? Lock : Users;
+			default:
+				return History;
+		}
+	}
+
+	function historyKey(activity: ActivityEvent): string {
+		return `${activity.id}-${activity.action}-${activity.actorUserId}-${activity.createdAt}`;
+	}
+
+	onMount(() => {
+		const refresh = () => {
+			if (historyTaskId > 0) void loadTaskHistory(historyTaskId);
+		};
+		window.addEventListener(DATA_CHANGED, refresh);
+		return () => window.removeEventListener(DATA_CHANGED, refresh);
+	});
 
 	const fieldLabel = 'block text-xs font-bold uppercase tracking-wide text-ink-soft mb-1.5';
 	const control =
@@ -852,6 +907,28 @@
 				</button>
 			</form>
 		</div>
+
+		{#if history.length > 0}
+			<div>
+				<p class={fieldLabel}><History size={12} class="mr-1 inline align-[-1px]" /> History</p>
+				<ol class="space-y-1">
+					{#each history as event (historyKey(event))}
+						<li class="flex items-start gap-2.5">
+							<span
+								class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface2 text-primary"
+							>
+								<svelte:component this={historyIcon(event)} size={13} strokeWidth={2.3} />
+							</span>
+							<span class="min-w-0 flex-1 text-sm text-ink">
+								<span class="font-semibold">{event.actorName}</span>
+								<span class="text-ink-soft"> {event.summary}</span>
+								<span class="block text-xs text-ink-soft">{formatRelative(event.createdAt)}</span>
+							</span>
+						</li>
+					{/each}
+				</ol>
+			</div>
+		{/if}
 
 		<div>
 			<p class={fieldLabel}>

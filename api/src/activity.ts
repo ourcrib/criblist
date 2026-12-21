@@ -23,7 +23,7 @@
 import type { SqliteFacade } from './db-core';
 import { log } from './logger';
 import { isoNow } from './workspace-core';
-import { containerEffectiveVisibility, type ContainerRef } from './visibility';
+import { containerEffectiveVisibility, containerVisible, type ContainerRef } from './visibility';
 
 /** How long an event is kept before the maintenance sweep removes it. */
 export const ACTIVITY_RETENTION_DAYS = 365;
@@ -86,6 +86,8 @@ export interface ListActivityOptions {
   /** Keyset cursor: return events with an id strictly below this. */
   before?: number | null;
   entityType?: ActivityEntityType | null;
+  /** Restrict to one item (`entity_type` matches — pass `entityType` alongside). */
+  entityId?: number | string | null;
   action?: string | null;
   actorUserId?: string | null;
 }
@@ -331,6 +333,10 @@ export async function listActivity(
     where.push('entity_type = ?');
     args.push(options.entityType);
   }
+  if (options.entityId !== null && options.entityId !== undefined && options.entityId !== '') {
+    where.push('entity_id = ?');
+    args.push(String(options.entityId));
+  }
   if (options.action) {
     where.push('action = ?');
     args.push(options.action);
@@ -356,4 +362,106 @@ export async function listActivity(
     nextCursor: hasMore ? events.at(-1)?.id ?? null : null,
     hasMore,
   };
+}
+
+/**
+ * The full, merged history of a single task, newest first: every event already
+ * recorded in the activity stream for that task, plus the two headline facts a
+ * task row always carries — who created it and who last marked it done — folded
+ * in when the stream lacks them.
+ *
+ * Those two are sourced from the row (not the stream) deliberately: a task
+ * created before the activity stream existed, or one restored from a family
+ * export (which re-inserts tasks but not their activity events), still shows
+ * "Created by …" and "Completed by …". A synthesized entry is skipped when the
+ * stream already records the same fact, so nothing is ever shown twice.
+ *
+ * Returns `null` when the task is not visible to `userId` (its own visibility
+ * *and* its parent container's), so the caller can answer 404 without leaking
+ * a private row's existence.
+ */
+export async function listTaskHistory(
+  db: SqliteFacade,
+  userId: string,
+  taskId: number,
+): Promise<ActivityEvent[] | null> {
+  const res = await db.execute({ sql: 'SELECT * FROM tasks WHERE id = ? LIMIT 1', args: [taskId] });
+  const task = res.rows[0] as
+    | {
+        id: number;
+        title: string;
+        owner_user_id: string;
+        visibility: string;
+        created_at: string | null;
+        completed: number;
+        completed_at: string | null;
+        completed_by_user_id: string | null;
+        list_id: number | null;
+        project_id: number | null;
+      }
+    | undefined;
+  if (!task) return null;
+
+  if (task.visibility !== 'family' && task.owner_user_id !== userId) return null;
+  if (
+    !(await containerVisible(db, userId, {
+      listId: task.list_id == null ? null : Number(task.list_id),
+      projectId: task.project_id == null ? null : Number(task.project_id),
+    }))
+  ) {
+    return null;
+  }
+
+  const page = await listActivity(db, userId, {
+    entityType: 'task',
+    entityId: taskId,
+    limit: MAX_ACTIVITY_PAGE_SIZE,
+  });
+  const events = page.events;
+
+  const hasCreated = events.some((e) => e.action === 'task.created');
+  const hasCompleted = events.some((e) => e.action === 'task.completed');
+
+  const merged: ActivityEvent[] = [...events];
+  const visibility: ActivityVisibility = task.visibility === 'private' ? 'private' : 'family';
+  const entityId = String(task.id);
+  const title = String(task.title);
+
+  if (!hasCreated) {
+    merged.push({
+      id: -1,
+      actorUserId: task.owner_user_id,
+      actorName: await userDisplayName(db, task.owner_user_id),
+      action: 'task.created',
+      entityType: 'task',
+      entityId,
+      summary: `created the task “${title}”`,
+      metadata: { title, synthesized: true },
+      visibility,
+      createdAt: task.created_at ?? isoNow(),
+    });
+  }
+
+  if (Number(task.completed) === 1 && !hasCompleted) {
+    const byUserId = task.completed_by_user_id ?? null;
+    merged.push({
+      id: -2,
+      actorUserId: byUserId ?? '',
+      actorName: byUserId ? await userDisplayName(db, byUserId) : 'Someone',
+      action: 'task.completed',
+      entityType: 'task',
+      entityId,
+      summary: `completed the task “${title}”`,
+      metadata: { title, synthesized: true },
+      visibility,
+      createdAt: task.completed_at ?? isoNow(),
+    });
+  }
+
+  merged.sort((a, b) => {
+    const byTime = (b.createdAt ?? '').localeCompare(a.createdAt ?? '');
+    if (byTime !== 0) return byTime;
+    return (b.id ?? 0) - (a.id ?? 0);
+  });
+  return merged;
 }

@@ -164,7 +164,11 @@ lives in the codebase, and what is still **planned**.
 
 - **Family Activity Stream** — 365-day append-only workspace log (`Activity` in
   sidebar, `api/src/activity.ts`) respecting `private`/`family` visibility and
-  retroactively syncing visibility when an item's sharing changes.
+  retroactively syncing visibility when an item's sharing changes. Each task's
+  detail panel also shows a per-item **History** timeline
+  (`GET /api/v1/tasks/:id/activity`, `listTaskHistory` in `api/src/activity.ts`)
+  that always surfaces who created the item and who last checked it off, merged
+  from the task row and the stream so it survives an export/restore.
 - **Recently Deleted & Archive** — Deleting a list or project soft-deletes it
   into **Recently deleted** (`TrashView.svelte`, `api/src/trash.ts`) for a
   household-configurable retention window (default `7` days, `1`–`365` for

@@ -197,7 +197,9 @@ own schedule:
   Remodel*? **Archive** shelves it out of sight forever without deleting its
   history.
 - **Family Activity history** — **Activity** in the sidebar shows a clear log of
-  recent changes so nobody has to ask *"wait, who checked off the paint?"*
+  recent changes so nobody has to ask *"wait, who checked off the paint?"* When
+  you open an item, its **History** shows who added it, who checked it off, and
+  when — handy when the whole house shares a grocery or chore list.
 - **Works offline** — add tasks or check off groceries in a basement or on a
   flight; your changes save on your phone and sync once you are back online.
 - **Eight colour palettes, light & dark** — switch between **Crib**, **Forest**,
