@@ -52,6 +52,7 @@ function container(overrides: Partial<Container> & { id: number; title: string }
 		visibility: 'private',
 		defaultView: 'list',
 		sortMode: 'manual',
+		includeInMyDaySuggestions: true,
 		projectId: null,
 		ownerUserId: 'u1',
 		position: 0,
@@ -187,6 +188,63 @@ describe('planMyDay — candidate filtering', () => {
 				tasks: [task({ id: 1, title: 'Done', completed: true })]
 			})
 		).toEqual([]);
+	});
+
+	it('excludes dated and undated tasks from an opted-out list only', () => {
+		const alreadyInMyDay = task({
+			id: 4,
+			title: 'Chosen yesterday',
+			listId: 1,
+			myDayDate: TODAY
+		});
+		const suggestions = planMyDay({
+			today: TODAY,
+			containers: [
+				container({ id: 1, title: 'Someday', includeInMyDaySuggestions: false }),
+				container({ id: 2, title: 'Chores' })
+			],
+			tasks: [
+				task({ id: 1, title: 'Overdue reference', listId: 1, dueDate: '2026-12-01' }),
+				task({ id: 2, title: 'Undated reference', listId: 1 }),
+				task({ id: 3, title: 'Included chore', listId: 2 }),
+				alreadyInMyDay,
+				task({ id: 5, title: 'Standalone thought' })
+			]
+		});
+
+		expect(suggestions.map((s) => s.task.id)).toEqual([3, 5]);
+		expect(alreadyInMyDay.myDayDate).toBe(TODAY);
+	});
+
+	it('applies a project opt-out to direct tasks and tasks in nested lists', () => {
+		const suggestions = planMyDay({
+			today: TODAY,
+			containers: [
+				container({ id: 1, kind: 'project', title: 'Reference project', includeInMyDaySuggestions: false }),
+				container({ id: 2, title: 'Nested notes', projectId: 1 }),
+				container({ id: 3, title: 'Actionable chores' })
+			],
+			tasks: [
+				task({ id: 1, title: 'Direct project note', projectId: 1 }),
+				// The list's parent is enough even when older task data has no projectId.
+				task({ id: 2, title: 'Nested note', listId: 2 }),
+				task({ id: 3, title: 'Included task', listId: 3 })
+			]
+		});
+
+		expect(suggestions.map((s) => s.task.id)).toEqual([3]);
+	});
+
+	it('uses the destination container setting after a task moves', () => {
+		const containers = [
+			container({ id: 1, title: 'Excluded source', includeInMyDaySuggestions: false }),
+			container({ id: 2, title: 'Included destination' })
+		];
+		const original = task({ id: 1, title: 'Movable', listId: 1 });
+		expect(planMyDay({ today: TODAY, containers, tasks: [original] })).toEqual([]);
+
+		const moved = { ...original, listId: 2 };
+		expect(planMyDay({ today: TODAY, containers, tasks: [moved] }).map((s) => s.task.id)).toEqual([1]);
 	});
 });
 

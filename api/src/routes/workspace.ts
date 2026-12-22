@@ -658,6 +658,7 @@ workspaceRoutes.post(
       visibility: VISIBILITY.optional(),
       defaultView: VIEW.optional(),
       sortMode: SORT_MODE.optional(),
+      includeInMyDaySuggestions: z.boolean().optional(),
       customFieldIds: z.array(z.number().int().positive()).optional(),
       position: z.number().int().optional(),
       columns: z.array(columnInputSchema).nullish(),
@@ -682,6 +683,7 @@ workspaceRoutes.post(
       visibility,
       defaultView: body.defaultView ?? 'board',
       sortMode: body.sortMode ?? 'manual',
+      includeInMyDaySuggestions: body.includeInMyDaySuggestions ?? true,
       customFieldIds,
       ownerUserId: userId,
       position: body.position ?? 0,
@@ -718,6 +720,7 @@ workspaceRoutes.patch(
       visibility: VISIBILITY.optional(),
       defaultView: VIEW.optional(),
       sortMode: SORT_MODE.optional(),
+      includeInMyDaySuggestions: z.boolean().optional(),
       customFieldIds: z.array(z.number().int().positive()).optional(),
       archived: z.boolean().optional(),
       position: z.number().int().optional(),
@@ -762,6 +765,9 @@ workspaceRoutes.patch(
     if (body.visibility !== undefined) set('visibility', body.visibility);
     if (body.defaultView !== undefined) set('default_view', body.defaultView);
     if (body.sortMode !== undefined) set('sort_mode', body.sortMode);
+    if (body.includeInMyDaySuggestions !== undefined) {
+      set('include_in_my_day_suggestions', body.includeInMyDaySuggestions ? 1 : 0);
+    }
     if (validatedFieldIds !== undefined) {
       set('custom_field_ids_json', JSON.stringify(validatedFieldIds));
     }
@@ -841,6 +847,7 @@ workspaceRoutes.post(
       visibility: VISIBILITY.optional(),
       defaultView: VIEW.optional(),
       sortMode: SORT_MODE.optional(),
+      includeInMyDaySuggestions: z.boolean().optional(),
       customFieldIds: z.array(z.number().int().positive()).optional(),
       position: z.number().int().optional(),
       columns: z.array(columnInputSchema).nullish(),
@@ -879,6 +886,7 @@ workspaceRoutes.post(
       visibility,
       defaultView: body.defaultView ?? 'list',
       sortMode: body.sortMode ?? 'manual',
+      includeInMyDaySuggestions: body.includeInMyDaySuggestions ?? true,
       customFieldIds,
       ownerUserId: userId,
       position: body.position ?? 0,
@@ -913,6 +921,7 @@ workspaceRoutes.patch(
       visibility: VISIBILITY.optional(),
       defaultView: VIEW.optional(),
       sortMode: SORT_MODE.optional(),
+      includeInMyDaySuggestions: z.boolean().optional(),
       customFieldIds: z.array(z.number().int().positive()).optional(),
       projectId: z.number().int().nullish(),
       archived: z.boolean().optional(),
@@ -963,6 +972,9 @@ workspaceRoutes.patch(
     if (body.visibility !== undefined) set('visibility', body.visibility);
     if (body.defaultView !== undefined) set('default_view', body.defaultView);
     if (body.sortMode !== undefined) set('sort_mode', body.sortMode);
+    if (body.includeInMyDaySuggestions !== undefined) {
+      set('include_in_my_day_suggestions', body.includeInMyDaySuggestions ? 1 : 0);
+    }
     if (validatedFieldIds !== undefined) {
       set('custom_field_ids_json', JSON.stringify(validatedFieldIds));
     }

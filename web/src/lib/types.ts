@@ -431,6 +431,8 @@ export interface Container {
 	defaultView: ViewMode;
 	/** The persisted ordering everyone in the household sees. */
 	sortMode: SortMode;
+	/** Whether the Day Planner may suggest tasks from this container. */
+	includeInMyDaySuggestions: boolean;
 	/** Custom field IDs enabled on this container (see `appStore.customFields`). */
 	customFieldIds?: number[];
 	/** For lists nested inside a project; null for a top-level list. */

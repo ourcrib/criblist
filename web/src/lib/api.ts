@@ -686,6 +686,7 @@ export interface ContainerCreate {
 	visibility?: Visibility;
 	defaultView?: ViewMode;
 	sortMode?: SortMode;
+	includeInMyDaySuggestions?: boolean;
 	customFieldIds?: number[];
 	position?: number;
 	columns?: ColumnInput[];
@@ -703,6 +704,7 @@ export interface ProjectUpdate {
 	visibility?: Visibility;
 	defaultView?: ViewMode;
 	sortMode?: SortMode;
+	includeInMyDaySuggestions?: boolean;
 	customFieldIds?: number[];
 	position?: number;
 	archived?: boolean;
@@ -719,6 +721,7 @@ export interface ListUpdate {
 	visibility?: Visibility;
 	defaultView?: ViewMode;
 	sortMode?: SortMode;
+	includeInMyDaySuggestions?: boolean;
 	customFieldIds?: number[];
 	projectId?: number | null;
 	position?: number;

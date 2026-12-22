@@ -1076,6 +1076,161 @@ describe('Container sort modes', () => {
   });
 });
 
+// ── My Day suggestion container preferences ─────────────────────────────────
+//
+// Lists and projects opt out of suggestions only; this setting never filters
+// the tasks from My Day itself or any other view.
+describe('My Day suggestion container preferences', () => {
+  it('adds included-by-default columns to lists and projects', async () => {
+    const db = getFamilyClient(A.familyId);
+    const listCols = (await db.execute({ sql: 'PRAGMA table_info(lists)' })).rows.map(
+      (r: any) => String(r.name),
+    );
+    const projectCols = (await db.execute({ sql: 'PRAGMA table_info(projects)' })).rows.map(
+      (r: any) => String(r.name),
+    );
+    expect(listCols).toContain('include_in_my_day_suggestions');
+    expect(projectCols).toContain('include_in_my_day_suggestions');
+
+    const list = (
+      await db.execute({
+        sql: 'SELECT include_in_my_day_suggestions FROM lists WHERE id = ?',
+        args: [created.familyListId],
+      })
+    ).rows[0] as { include_in_my_day_suggestions: number };
+    const project = (
+      await db.execute({
+        sql: 'SELECT include_in_my_day_suggestions FROM projects WHERE id = ?',
+        args: [created.familyProjectId],
+      })
+    ).rows[0] as { include_in_my_day_suggestions: number };
+    expect(list.include_in_my_day_suggestions).toBe(1);
+    expect(project.include_in_my_day_suggestions).toBe(1);
+  });
+
+  it('creates and updates list and project preferences and returns them on bootstrap', async () => {
+    const defaultList = await req('POST', '/api/v1/lists', {
+      token: A.token,
+      body: { title: 'Default planner list', visibility: 'family' },
+    });
+    expect(defaultList.status).toBe(201);
+    expect(defaultList.body.list.includeInMyDaySuggestions).toBe(true);
+
+    const listPatch = await req('PATCH', `/api/v1/lists/${defaultList.body.list.id}`, {
+      token: A.token,
+      body: { includeInMyDaySuggestions: false },
+    });
+    expect(listPatch.status).toBe(200);
+    expect(listPatch.body.list.includeInMyDaySuggestions).toBe(false);
+
+    const excludedProject = await req('POST', '/api/v1/projects', {
+      token: A.token,
+      body: {
+        title: 'Reference project',
+        visibility: 'family',
+        includeInMyDaySuggestions: false,
+      },
+    });
+    expect(excludedProject.status).toBe(201);
+    expect(excludedProject.body.project.includeInMyDaySuggestions).toBe(false);
+
+    const projectPatch = await req('PATCH', `/api/v1/projects/${excludedProject.body.project.id}`, {
+      token: A.token,
+      body: { includeInMyDaySuggestions: true },
+    });
+    expect(projectPatch.status).toBe(200);
+    expect(projectPatch.body.project.includeInMyDaySuggestions).toBe(true);
+
+    const boot = await req('GET', '/api/v1/bootstrap', { token: A.token });
+    expect(
+      boot.body.lists.find((l: any) => l.id === defaultList.body.list.id).includeInMyDaySuggestions,
+    ).toBe(false);
+    expect(
+      boot.body.projects.find((p: any) => p.id === excludedProject.body.project.id).includeInMyDaySuggestions,
+    ).toBe(true);
+  });
+
+  it('rejects non-boolean preferences', async () => {
+    const badCreate = await req('POST', '/api/v1/lists', {
+      token: A.token,
+      body: { title: 'Bad planner preference', includeInMyDaySuggestions: 'no' },
+    });
+    expect(badCreate.status).toBe(400);
+
+    const badPatch = await req('PATCH', `/api/v1/projects/${created.familyProjectId}`, {
+      token: A.token,
+      body: { includeInMyDaySuggestions: 0 },
+    });
+    expect(badPatch.status).toBe(400);
+  });
+
+  it('follows the existing shared-container permissions', async () => {
+    const shared = await req('POST', '/api/v1/lists', {
+      token: A.token,
+      body: { title: 'Shared planner preference', visibility: 'family' },
+    });
+    const patched = await req('PATCH', `/api/v1/lists/${shared.body.list.id}`, {
+      token: B.token,
+      body: { includeInMyDaySuggestions: false },
+    });
+    expect(patched.status).toBe(200);
+    expect(patched.body.list.includeInMyDaySuggestions).toBe(false);
+
+    const privatePatch = await req('PATCH', `/api/v1/lists/${created.privateListId}`, {
+      token: B.token,
+      body: { includeInMyDaySuggestions: false },
+    });
+    expect(privatePatch.status).toBe(404);
+  });
+
+  it('round-trips preferences and defaults older exports to included', async () => {
+    const list = await req('POST', '/api/v1/lists', {
+      token: A.token,
+      body: {
+        title: 'Exported planner list',
+        visibility: 'family',
+        includeInMyDaySuggestions: false,
+      },
+    });
+    const project = await req('POST', '/api/v1/projects', {
+      token: A.token,
+      body: {
+        title: 'Exported planner project',
+        visibility: 'family',
+        includeInMyDaySuggestions: false,
+      },
+    });
+    const listId = list.body.list.id;
+    const projectId = project.body.project.id;
+
+    const snapshot = await req('GET', `/api/v1/families/${A.familyId}/export`, { token: A.token });
+    expect(snapshot.status).toBe(200);
+    expect(snapshot.body.lists.find((l: any) => l.id === listId).includeInMyDaySuggestions).toBe(false);
+    expect(snapshot.body.projects.find((p: any) => p.id === projectId).includeInMyDaySuggestions).toBe(false);
+
+    const restore = await req('POST', `/api/v1/families/${A.familyId}/restore`, {
+      token: A.token,
+      body: snapshot.body,
+    });
+    expect(restore.status).toBe(200);
+    let boot = await req('GET', '/api/v1/bootstrap', { token: A.token });
+    expect(boot.body.lists.find((l: any) => l.id === listId).includeInMyDaySuggestions).toBe(false);
+    expect(boot.body.projects.find((p: any) => p.id === projectId).includeInMyDaySuggestions).toBe(false);
+
+    const legacy = structuredClone(snapshot.body);
+    delete legacy.lists.find((l: any) => l.id === listId).includeInMyDaySuggestions;
+    delete legacy.projects.find((p: any) => p.id === projectId).includeInMyDaySuggestions;
+    const legacyRestore = await req('POST', `/api/v1/families/${A.familyId}/restore`, {
+      token: A.token,
+      body: legacy,
+    });
+    expect(legacyRestore.status).toBe(200);
+    boot = await req('GET', '/api/v1/bootstrap', { token: A.token });
+    expect(boot.body.lists.find((l: any) => l.id === listId).includeInMyDaySuggestions).toBe(true);
+    expect(boot.body.projects.find((p: any) => p.id === projectId).includeInMyDaySuggestions).toBe(true);
+  });
+});
+
 // ── Container visibility hides nested rows read-time ────────────────────────
 //
 // Flipping a list or project to `private` must hide its nested rows (tasks,

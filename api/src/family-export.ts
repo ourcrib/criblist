@@ -74,6 +74,7 @@ const projectSchema = z.object({
   ownerUserId: nullableString,
   defaultView: viewSchema.default('board'),
   sortMode: sortModeSchema.default('manual'),
+  includeInMyDaySuggestions: z.boolean().default(true),
   customFieldIds: z.array(z.number().int()).default([]),
   sourceTemplateId: z.number().int().nullish(),
   archivedAt: nullableString,
@@ -93,6 +94,7 @@ const listSchema = z.object({
   ownerUserId: nullableString,
   defaultView: viewSchema.default('list'),
   sortMode: sortModeSchema.default('manual'),
+  includeInMyDaySuggestions: z.boolean().default(true),
   customFieldIds: z.array(z.number().int()).default([]),
   sourceTemplateId: z.number().int().nullish(),
   archivedAt: nullableString,
@@ -635,8 +637,8 @@ export async function restoreFamily(
         customFieldIds.has(id),
       );
       await tx.execute({
-        sql: `INSERT INTO projects (id, title, description, icon, color, visibility, owner_user_id, default_view, sort_mode, custom_field_ids_json, source_template_id, archived_at, position, created_at, updated_at)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        sql: `INSERT INTO projects (id, title, description, icon, color, visibility, owner_user_id, default_view, sort_mode, include_in_my_day_suggestions, custom_field_ids_json, source_template_id, archived_at, position, created_at, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         args: [
           p.id,
           p.title,
@@ -647,6 +649,7 @@ export async function restoreFamily(
           p.ownerUserId ?? fallbackOwner,
           p.defaultView,
           p.sortMode ?? 'manual',
+          p.includeInMyDaySuggestions === false ? 0 : 1,
           JSON.stringify(attached),
           sourceTemplateId !== null && templateIds.has(sourceTemplateId) ? sourceTemplateId : null,
           p.archivedAt ?? null,
@@ -665,8 +668,8 @@ export async function restoreFamily(
         customFieldIds.has(id),
       );
       await tx.execute({
-        sql: `INSERT INTO lists (id, project_id, title, description, icon, color, visibility, owner_user_id, default_view, sort_mode, custom_field_ids_json, source_template_id, archived_at, position, created_at, updated_at, public_share_token, public_allow_claims, public_hide_claims, public_shared_at)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        sql: `INSERT INTO lists (id, project_id, title, description, icon, color, visibility, owner_user_id, default_view, sort_mode, include_in_my_day_suggestions, custom_field_ids_json, source_template_id, archived_at, position, created_at, updated_at, public_share_token, public_allow_claims, public_hide_claims, public_shared_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         args: [
           l.id,
           projectId !== null && projectIds.has(projectId) ? projectId : null,
@@ -678,6 +681,7 @@ export async function restoreFamily(
           l.ownerUserId ?? fallbackOwner,
           l.defaultView,
           l.sortMode ?? 'manual',
+          l.includeInMyDaySuggestions === false ? 0 : 1,
           JSON.stringify(attached),
           sourceTemplateId !== null && templateIds.has(sourceTemplateId) ? sourceTemplateId : null,
           l.archivedAt ?? null,

@@ -126,6 +126,12 @@ day without deleting unfinished tasks from their home lists:
 
 You can also add any task to **My Day** directly from its detail panel.
 
+To keep a list or project out of the suggestions, open its **⋯** menu, choose
+**Edit**, and turn off **My Day suggestions**. This is useful for wishlists,
+reference notes, and long-term backlogs. Its tasks stay in their usual views,
+and anything you already added to My Day remains there. Turn the setting back on
+at any time. Turning it off for a project also covers the lists inside it.
+
 ## Opening a task's details
 
 Tap any row or board card to slide open its detail panel:
