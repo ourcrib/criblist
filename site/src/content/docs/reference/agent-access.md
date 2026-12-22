@@ -132,6 +132,11 @@ the same read the app makes, and an agent write is a normal write.
 | `move_task` | file a task into another list or column |
 | `share_task` / `unshare_task` | flip visibility between **family** and **private** |
 
+`move_task_column` and `update_task` also take a card's place within a column —
+`placement` (`top` | `bottom`), `before_task_id` / `after_task_id`, and
+`priority` — so an agent can re-rank a board precisely, not only file cards
+between columns.
+
 There is deliberately **no delete tool**. A delete is destructive and
 irreversible; it is out of scope for the agent surface, which is additive and
 correctable. `move_task` and `update_task` cover the corrections an agent should

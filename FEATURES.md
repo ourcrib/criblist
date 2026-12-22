@@ -28,9 +28,18 @@ lives in the codebase, and what is still **planned**.
   full-width expand toggle), whole-column drag-and-drop plus `Move left` /
   `Move right` and `Add column left` / `Add column right` menu actions, semantic
   lane roles (`default`, `done` auto-completes cards, `rejected` closes ideas
-  without marking them done), WIP limits, 1-step **Triage & Move** modal with
-  transition notes (`Proposed → Rejected`), and a single-column switcher on
-  mobile (`< md`).
+  without marking them done), WIP limits, transition notes
+  (`Proposed → Rejected`), and a single-column switcher on mobile (`< md`).
+- **Card ordering & priority** — Drag cards **within** a column and **between**
+  columns onto gap-based positions (`family migration v12` backfills existing
+  rows to `(index + 1) × 1024` per lane, so inserting a card never renumbers the
+  whole column; the API rebalances a lane onto fresh gaps only when two cards
+  collide). The 1-step **Triage & Move** modal sets **Position in column**
+  (`Top / Keep / Bottom`, or `Top / Bottom` when moving columns) plus
+  **Priority**, cards show a **priority badge** and a left edge stripe
+  (urgent/high), and every card gets compact **Move up / Move down** buttons plus
+  `Alt+↑` / `Alt+↓` keyboard shortcuts. In `priority` sort mode, dragging across
+  tiers adopts the neighbour's priority (with a toast).
 - **Smart Views** — Five live cross-list views: **My Day**, **Starred**,
   **Inbox**, **Assigned to Me** (`assigned`), and **Upcoming** (`Sidebar.svelte`,
   `api/src/routes/workspace.ts`).
@@ -215,6 +224,11 @@ lives in the codebase, and what is still **planned**.
     `create_custom_field`, `update_custom_field`, `delete_custom_field`,
     `instantiate_template`, `save_container_as_template`, `create_template`,
     `update_template`
+
+`move_task_column` and `update_task` accept `placement` (`top` | `bottom`),
+`before_task_id` / `after_task_id`, and `priority`, so an agent can drop a card
+at an exact position or re-rank it in one call (`api/src/mcp/tools.ts`,
+`computeDropPosition`).
 
 ---
 

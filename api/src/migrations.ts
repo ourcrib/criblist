@@ -782,4 +782,42 @@ export const FAMILY_MIGRATIONS: Migration[] = [
       }
     },
   },
+  {
+    // Gap-friendly task ordering. The board/list order keys off `tasks.position`,
+    // but older data folded every new card into a dense `0..n-1` run, so a
+    // reorder had to rewrite the whole lane each time. This backfills every
+    // existing row to `(index + 1) * 1024` within its lane — keyed by the
+    // container + column (`project_id` / `list_id` / `column_id`, nulls folded
+    // to 0) and ordered by `position, id` — leaving room to drop cards into
+    // proportional gaps without renumbering neighbours. Applied with a `run`
+    // callback because it rewrites data row-by-row (the guarded DDL migrations
+    // only touch schema).
+    version: 12,
+    name: 'family-task-position-gaps',
+    run: (raw) => {
+      const rows = raw
+        .prepare(
+          `SELECT id,
+                  COALESCE(project_id, 0) AS p,
+                  COALESCE(list_id, 0) AS l,
+                  COALESCE(column_id, 0) AS c
+           FROM tasks
+           ORDER BY p ASC, l ASC, c ASC, position ASC, id ASC`,
+        )
+        .all() as Array<{ id: number; p: number; l: number; c: number }>;
+
+      const update = raw.prepare('UPDATE tasks SET position = ? WHERE id = ?');
+      let lane = '';
+      let index = 0;
+      for (const row of rows) {
+        const next = `${row.p}::${row.l}::${row.c}`;
+        if (next !== lane) {
+          lane = next;
+          index = 0;
+        }
+        index += 1;
+        update.run(index * 1024, row.id);
+      }
+    },
+  },
 ];

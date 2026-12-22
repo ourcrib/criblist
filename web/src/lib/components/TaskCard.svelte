@@ -3,7 +3,7 @@
 	// from the board. The metadata row is compact and readable — an optional cost
 	// badge, up to three label badges (with a +N overflow), a 2-line notes
 	// preview, a link indicator, and any feedback count — never a pill wall.
-	import { Star, CalendarDays, Check, Lock, Users, MoveRight, Link2, MessageSquare, Gift } from 'lucide-svelte';
+	import { Star, CalendarDays, Check, Lock, Users, MoveRight, Link2, MessageSquare, Gift, ArrowUp, ArrowDown, Flag } from 'lucide-svelte';
 	import { appStore, containerOf, taskActions } from '$lib/stores/app';
 	import { uiActions, uiStore } from '$lib/stores/ui';
 	import {
@@ -13,6 +13,7 @@
 		formatDue,
 		labelColorClass,
 		labelBadgeText,
+		PRIORITY_LABEL,
 		prioritizeCardLabels,
 		safeHttpUrl
 	} from '$lib/format';
@@ -25,6 +26,10 @@
 	export let onDragStart: (event: DragEvent) => void = () => {};
 	export let onDragEnd: (event: DragEvent) => void = () => {};
 	export let onMove: (() => void) | null = null;
+	export let onMoveUp: (() => void) | null = null;
+	export let onMoveDown: (() => void) | null = null;
+	export let canMoveUp = false;
+	export let canMoveDown = false;
 
 	$: subtasks = task.subtasks ?? [];
 	$: subDone = subtasks.filter((s) => s.completed).length;
@@ -46,6 +51,20 @@
 	$: hasLink = extractSafeUrls(task.notes).length > 0 || fieldBadges.some((b) => b.url !== null);
 	$: latestComment = task.latestComment ?? null;
 	$: commentCount = task.commentCount ?? 0;
+	$: priorityStrip =
+		task.priority === 'urgent'
+			? 'border-l-[3px] border-l-danger-line'
+			: task.priority === 'high'
+				? 'border-l-[3px] border-l-accent'
+				: '';
+	$: priorityPill =
+		task.priority === 'urgent'
+			? 'bg-danger text-danger-text'
+			: task.priority === 'high'
+				? 'bg-accent-soft text-ink'
+				: task.priority === 'low'
+					? 'bg-surface2 text-ink-soft'
+					: '';
 	// Guest-claim badge: hidden in Surprise mode until the owner reveals claims.
 	$: claimContainer = containerOf($appStore, task);
 	$: claimHidden = Boolean(claimContainer?.publicHideClaims) && !$uiStore.revealClaims;
@@ -55,9 +74,15 @@
 		uiActions.openSheet(task.id);
 	}
 	function onKeydown(event: KeyboardEvent) {
-		if (event.key === 'Enter' || event.key === ' ') {
+		if ((event.key === 'Enter' || event.key === ' ') && !event.altKey) {
 			event.preventDefault();
 			open();
+		} else if (event.altKey && event.key === 'ArrowUp') {
+			event.preventDefault();
+			onMoveUp?.();
+		} else if (event.altKey && event.key === 'ArrowDown') {
+			event.preventDefault();
+			onMoveDown?.();
 		}
 	}
 </script>
@@ -68,7 +93,7 @@
 	{draggable}
 	class="cursor-pointer rounded-xl border border-line-soft bg-surface p-3.5 shadow-card transition-colors hover:border-line {task._pending
 		? 'opacity-60'
-		: ''}"
+		: ''} {priorityStrip}"
 	role="button"
 	tabindex="0"
 	aria-label={task.title}
@@ -151,6 +176,12 @@
 	{/if}
 
 	<div class="mt-2.5 flex flex-wrap items-center gap-1.5">
+		{#if priorityPill}
+			<span class="inline-flex h-6 items-center gap-1 rounded-full px-2 text-[11px] font-bold {priorityPill}">
+				<Flag size={11} strokeWidth={2.4} /> {PRIORITY_LABEL[task.priority]}
+			</span>
+		{/if}
+
 		{#if task.dueDate}
 			<span
 				class="inline-flex h-6 items-center gap-1 rounded-full px-2 text-[11px] font-semibold {tone ===
@@ -208,12 +239,36 @@
 	</div>
 
 	{#if onMove}
-		<button
-			type="button"
-			class="mt-2.5 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-line-soft text-sm font-semibold text-ink-soft hover:text-ink"
-			on:click|stopPropagation={onMove}
-		>
-			<MoveRight size={16} strokeWidth={2.4} /> Triage / Move
-		</button>
+		<div class="mt-2.5 flex items-center gap-1.5">
+			{#if onMoveUp}
+				<button
+					type="button"
+					class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line-soft text-ink-soft hover:text-ink disabled:opacity-40"
+					aria-label="Move up"
+					title="Move up (Alt+↑)"
+					disabled={!canMoveUp}
+					on:click|stopPropagation={onMoveUp}
+				>
+					<ArrowUp size={16} strokeWidth={2.4} />
+				</button>
+				<button
+					type="button"
+					class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line-soft text-ink-soft hover:text-ink disabled:opacity-40"
+					aria-label="Move down"
+					title="Move down (Alt+↓)"
+					disabled={!canMoveDown}
+					on:click|stopPropagation={onMoveDown}
+				>
+					<ArrowDown size={16} strokeWidth={2.4} />
+				</button>
+			{/if}
+			<button
+				type="button"
+				class="flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-line-soft text-sm font-semibold text-ink-soft hover:text-ink"
+				on:click|stopPropagation={onMove}
+			>
+				<MoveRight size={16} strokeWidth={2.4} /> Triage / Move
+			</button>
+		</div>
 	{/if}
 </article>

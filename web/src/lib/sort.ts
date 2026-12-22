@@ -82,6 +82,32 @@ export function sortTasks(tasks: Task[], mode: SortMode): Task[] {
 	return [...tasks].sort((a, b) => compareTasks(a, b, mode));
 }
 
+/** The spacing between consecutive card positions within a lane (matches the API). */
+export const POSITION_GAP = 1024;
+
+/**
+ * The position a dropped card should take within `lane` (already ordered by
+ * `position, id`). `targetTaskId` is the hovered neighbour and `before` picks
+ * the slot above vs below it; a null target lands the card at the end. The new
+ * position is the midpoint against the neighbour's adjacent card, or a full
+ * `POSITION_GAP` step at the lane's edge — so reordering never has to renumber
+ * the whole lane.
+ */
+export function computeDropPosition(lane: Task[], targetTaskId: number | null, before: boolean): number {
+	const fallback = (): number =>
+		lane.length === 0 ? POSITION_GAP : POSITION_GAP + Math.max(...lane.map((t) => t.position));
+	if (targetTaskId === null) return fallback();
+	const idx = lane.findIndex((t) => t.id === targetTaskId);
+	if (idx === -1) return fallback();
+	const target = lane[idx];
+	if (before) {
+		const prev = lane[idx - 1];
+		return prev ? (prev.position + target.position) / 2 : target.position - POSITION_GAP;
+	}
+	const next = lane[idx + 1];
+	return next ? (target.position + next.position) / 2 : target.position + POSITION_GAP;
+}
+
 export interface LabelGroup {
 	/** Normalized label key, used for filter matching and panel identity. */
 	key: string;

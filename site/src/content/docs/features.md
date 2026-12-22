@@ -44,8 +44,13 @@ Built for speed when your hands are full:
 
 Built for projects that move through stages (*Ideas → To buy → Ordered → Done*):
 
-- **Drag cards across columns** on a computer, and expand wide boards to fill
-  your whole browser window when a project gets big.
+- **Drag cards to reorder or move them** — drag a card between columns or up and
+  down within a column to line things up your way. Urgent and high-priority cards
+  show a coloured badge and a stripe down the left edge so the important ones
+  stand out.
+- **Move items on any device** — on a phone, tap the **Move up** / **Move down**
+  arrows on a card (or press **Alt + ↑ / ↓** on a keyboard) to shift it around,
+  and sort a board by **priority** to keep the urgent stuff grouped at the top.
 - **Arrange columns freely** — drag columns to reorder them, insert a new stage
   to the left or right of an existing one, and set optional limits on how many
   cards belong in a busy column.
@@ -53,8 +58,9 @@ Built for projects that move through stages (*Ideas → To buy → Ordered → D
   *Purchased*) so dropping a card there checks it off automatically, or mark a
   column as **Rejected** so ruled-out ideas stay saved for reference without
   counting as completed tasks.
-- **Quick triage notes** — move a card to another column and jot down *why*
-  (for example, *Ideas → Rejected: too wide for the hallway*) in one step.
+- **Quick triage notes** — move a card to another column, choose where it lands
+  (**top** or **bottom**) and its priority, and jot down *why* (for example,
+  *Ideas → Rejected: too wide for the hallway*) in one step.
 - **Phone-friendly columns** — on a phone, boards show one clean column at a
   time with a quick switcher at the top instead of squishing tiny lanes side by
   side.

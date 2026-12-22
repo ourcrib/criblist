@@ -1256,6 +1256,78 @@ async function resolveTaskParent(
   return { ok: true, visibility: inherited, projectId: resolvedProject };
 }
 
+// ---------------------------------------------------------------------------
+// Task ordering helpers (gap-friendly positions)
+// ---------------------------------------------------------------------------
+
+/** The spacing between consecutive card positions within a lane. */
+const POSITION_GAP = 1024;
+
+/** Null-safe lane predicate: a card is scoped by (list_id, project_id, column_id). */
+const LANE_PREDICATE = 'list_id IS ? AND project_id IS ? AND column_id IS ?';
+
+/** The next free position at the bottom of a lane (`MAX(position) + gap`). */
+async function nextLanePosition(
+  db: SqliteFacade,
+  listId: number | null,
+  projectId: number | null,
+  columnId: number | null,
+): Promise<number> {
+  const res = await db.execute({
+    sql: `SELECT COALESCE(MAX(position), 0) AS maxp FROM tasks WHERE ${LANE_PREDICATE}`,
+    args: [listId, projectId, columnId],
+  });
+  return Number(res.rows[0]?.maxp ?? 0) + POSITION_GAP;
+}
+
+/**
+ * Rebalance one task's lane when its `position` collides with (or sits within
+ * `1e-6` of) a sibling in that lane. Every *visible* row in the lane is re-spread
+ * to `(index + 1) * 1024`, with the moved card slotted in order. Only rows the
+ * caller may see are touched — a `private` row owned by another member keeps its
+ * place rather than being renumbered (and is invisible to the caller anyway), so
+ * the `(visibility = 'family' OR owner_user_id = ?)` boundary is never crossed.
+ */
+async function rebalanceTaskLaneIfNeeded(db: SqliteFacade, userId: string, taskId: number): Promise<void> {
+  const task = await loadTask(db, taskId);
+  if (!task) return;
+  const listId = task.list_id == null ? null : Number(task.list_id);
+  const projectId = task.project_id == null ? null : Number(task.project_id);
+  const columnId = task.column_id == null ? null : Number(task.column_id);
+  const position = Number(task.position);
+
+  const siblings = await db.execute({
+    sql: `SELECT id, position FROM tasks
+          WHERE ${LANE_PREDICATE}
+            AND (visibility = 'family' OR owner_user_id = ?)
+            AND id <> ?
+          ORDER BY position ASC, id ASC`,
+    args: [listId, projectId, columnId, userId, taskId],
+  });
+  const rows = siblings.rows as Array<{ id: number; position: number }>;
+  const collides = rows.some((r) => Math.abs(Number(r.position) - position) < 1e-6);
+  if (!collides) return;
+
+  const ordered: number[] = [];
+  let inserted = false;
+  for (const row of rows) {
+    const other = Number(row.position);
+    if (!inserted && position < other) {
+      ordered.push(taskId);
+      inserted = true;
+    }
+    ordered.push(Number(row.id));
+  }
+  if (!inserted) ordered.push(taskId);
+
+  for (let i = 0; i < ordered.length; i += 1) {
+    await db.execute({
+      sql: 'UPDATE tasks SET position = ? WHERE id = ?',
+      args: [(i + 1) * POSITION_GAP, ordered[i]],
+    });
+  }
+}
+
 workspaceRoutes.post(
   '/tasks',
   zValidator(
@@ -1275,7 +1347,7 @@ workspaceRoutes.post(
       recurrenceRule: z.string().nullish(),
       labels: z.array(z.string()).optional(),
       customFields: customFieldValuesSchema.optional(),
-      position: z.number().int().optional(),
+      position: z.number().finite().optional(),
     }),
   ),
   async (c) => {
@@ -1313,7 +1385,7 @@ workspaceRoutes.post(
       recurrenceRule: body.recurrenceRule ?? null,
       labels: body.labels ?? [],
       customFields,
-      position: body.position ?? 0,
+      position: body.position ?? (await nextLanePosition(db, listId, parent.projectId, body.columnId ?? null)),
     });
     await recordActivity(db, {
       actorUserId: userId,
@@ -1347,7 +1419,7 @@ workspaceRoutes.patch(
       labels: z.array(z.string()).optional(),
       customFields: customFieldValuesSchema.optional(),
       completed: z.boolean().optional(),
-      position: z.number().int().optional(),
+      position: z.number().finite().optional(),
       listId: z.number().int().nullish(),
       projectId: z.number().int().nullish(),
       columnId: z.number().int().nullish(),
@@ -1465,17 +1537,34 @@ workspaceRoutes.patch(
 
     set('updated_at', isoNow());
     args.push(id);
-    await db.execute({ sql: `UPDATE tasks SET ${sets.join(', ')} WHERE id = ?`, args });
+    await db.transaction(async (tx) => {
+      await tx.execute({ sql: `UPDATE tasks SET ${sets.join(', ')} WHERE id = ?`, args });
 
-    // When marked complete (and no explicit column given), move the card to the
-    // Done column of its board if one exists.
-    if (completedChange === true && body.columnId === undefined) {
-      const fresh = await loadTask(db, id);
-      const doneId = fresh ? await doneColumnId(db, fresh) : null;
-      if (doneId !== null) {
-        await db.execute({ sql: 'UPDATE tasks SET column_id = ?, updated_at = ? WHERE id = ?', args: [doneId, isoNow(), id] });
+      // When marked complete (and no explicit column given), move the card to the
+      // Done column of its board if one exists.
+      if (completedChange === true && body.columnId === undefined) {
+        const fresh = await loadTask(tx, id);
+        const doneId = fresh ? await doneColumnId(tx, fresh) : null;
+        if (doneId !== null) {
+          await tx.execute({
+            sql: 'UPDATE tasks SET column_id = ?, updated_at = ? WHERE id = ?',
+            args: [doneId, isoNow(), id],
+          });
+        }
       }
-    }
+
+      // A moved card (an explicit position, or a list/project/column change) may
+      // now share a position with a neighbour — rebalance that lane back onto
+      // fresh `(i + 1) * 1024` gaps in the same transaction.
+      if (
+        body.position !== undefined ||
+        body.columnId !== undefined ||
+        body.listId !== undefined ||
+        body.projectId !== undefined
+      ) {
+        await rebalanceTaskLaneIfNeeded(tx, userId, id);
+      }
+    });
 
     const title = body.title ?? String(task.title);
     const nextVisibility = body.visibility ?? (task.visibility as 'private' | 'family');

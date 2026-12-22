@@ -36,6 +36,7 @@ import type {
 	Family,
 	InstantiateTemplateResponse,
 	Member,
+	Priority,
 	SmartView,
 	Subtask,
 	Task,
@@ -49,6 +50,7 @@ import {
 	todayIso
 } from '$lib/types';
 import { distinctLabels, isCompletionColumn, isRejectedColumn } from '$lib/format';
+import { POSITION_GAP } from '$lib/sort';
 import { fail, notify } from './feedback';
 import { uiActions } from './ui';
 import { resetCalendar } from './calendar';
@@ -186,11 +188,17 @@ function withCounts(task: Task, subtasks: Subtask[]): Task {
 	};
 }
 
-function nextTaskPosition(state: AppState, input: Pick<TaskCreate, 'listId' | 'projectId'>): number {
+function nextTaskPosition(
+	state: AppState,
+	input: Pick<TaskCreate, 'listId' | 'projectId' | 'columnId'>,
+): number {
 	const siblings = state.tasks.filter(
-		(t) => t.listId === (input.listId ?? null) && t.projectId === (input.projectId ?? null)
+		(t) =>
+			t.listId === (input.listId ?? null) &&
+			t.projectId === (input.projectId ?? null) &&
+			t.columnId === (input.columnId ?? null)
 	);
-	return siblings.reduce((max, t) => Math.max(max, t.position + 1), 0);
+	return siblings.reduce((max, t) => Math.max(max, t.position), 0) + POSITION_GAP;
 }
 
 // ---------------------------------------------------------------------------
@@ -449,6 +457,8 @@ export const taskActions = {
 		);
 		const tempId = localId();
 		const now = new Date().toISOString();
+		const position = input.position ?? nextTaskPosition(state, input);
+		const body: TaskCreate = { ...input, position };
 		const task: Task = {
 			id: tempId,
 			listId: input.listId ?? null,
@@ -469,7 +479,7 @@ export const taskActions = {
 			completed: false,
 			completedAt: null,
 			completedByUserId: null,
-			position: input.position ?? nextTaskPosition(state, input),
+			position,
 			createdAt: now,
 			updatedAt: now,
 			subtasks: [],
@@ -480,11 +490,11 @@ export const taskActions = {
 		appStore.update((s) => ({ ...s, tasks: [...s.tasks, task] }));
 
 		if (isOffline()) {
-			enqueue({ op: 'task.create', tempId, body: input });
+			enqueue({ op: 'task.create', tempId, body });
 			return task;
 		}
 		try {
-			const saved = await tasksAPI.create(input);
+			const saved = await tasksAPI.create(body);
 			replaceTask(tempId, saved);
 			return saved;
 		} catch (err) {
@@ -492,7 +502,7 @@ export const taskActions = {
 				removeTaskLocal(tempId);
 				fail(errorMessage(err, 'Could not add the task.'));
 			} else {
-				enqueue({ op: 'task.create', tempId, body: input });
+				enqueue({ op: 'task.create', tempId, body });
 			}
 			return task;
 		}
@@ -585,13 +595,14 @@ export const taskActions = {
 	},
 
 	/** Drag-and-drop / Move control: reassign the column and keep Done in sync. */
-	async move(id: number, columnId: number, position: number): Promise<void> {
+	async move(id: number, columnId: number, position: number, priority?: Priority): Promise<void> {
 		const state = get(appStore);
 		const task = state.tasks.find((t) => t.id === id);
 		if (!task) return;
 		const columns = columnsFor(containerOf(state, task));
 		const target = columns.find((c) => c.id === columnId) ?? null;
 		const patch: TaskUpdate = { columnId, position };
+		if (priority !== undefined) patch.priority = priority;
 		if (target && isRejectedColumn(target)) {
 			// A rejected lane never completes a card.
 			patch.completed = false;

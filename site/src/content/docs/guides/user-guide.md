@@ -96,11 +96,17 @@ On each item row:
 Flip **`[ List | Board ]`** to **Board** when tasks move through stages (*To do
 → Doing → Done*, or *Ideas → Approved → Purchased*):
 
-- **Move cards** by dragging them between columns on a computer, or use the
-  one-tap **Triage / Move** button on a card (which also lets you leave a quick
-  note explaining why it moved, like *Proposed → Rejected: out of stock*).
+- **Move & reorder cards** — drag cards between columns *or* up and down within
+  a column to set the order you want. The **Triage / Move** button on a card
+  also lets you pick where it lands (**top** or **bottom**), set its **priority**,
+  and leave a quick note explaining why it moved (like *Proposed → Rejected: out
+  of stock*).
+- **Reorder on a phone or with a keyboard** — tap the **Move up / Move down**
+  arrows on a card, or press **Alt + ↑ / ↓** while a card is selected, to nudge
+  it without dragging. Sort a board by **Priority** to keep urgent items grouped
+  at the top, and urgent/high-priority cards show a badge and a coloured stripe.
 - **Add cards straight to a column** using the **+ Add a card** button at the
-  bottom of any column.
+  bottom of any column, and pick a **priority** for the new card right there.
 - **Reorder or insert columns** — drag a column by its grip handle, or tap a
   column's **`⋮`** menu to **Move left**, **Move right**, or **Add column left /
   right**.

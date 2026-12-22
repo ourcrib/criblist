@@ -309,6 +309,50 @@ function compareTasks(a: RouteTask, b: RouteTask, mode: SortMode): number {
 }
 
 // ---------------------------------------------------------------------------
+// Task positioning (gap-friendly)
+// ---------------------------------------------------------------------------
+
+const POSITION_GAP = 1024;
+
+/**
+ * A card's position in the destination column, mirroring the board's drag math:
+ * proportional midpoint between neighbours, or a full `gap` step at the edge.
+ * `placement` ('top' | 'bottom') is the no-neighbour fallback; when neither
+ * `before_id` nor `after_id` matches a real neighbour the card lands at the
+ * requested end (bottom by default).
+ */
+function computeDropPosition(
+  lane: RouteTask[],
+  beforeId: number | null,
+  afterId: number | null,
+  placement: 'top' | 'bottom' | undefined,
+): number {
+  const ordered = [...lane].sort(byPositionThenId);
+  const fallback = ordered.length ? Math.max(...ordered.map((t) => t.position)) + POSITION_GAP : POSITION_GAP;
+
+  const before = beforeId !== null ? ordered.findIndex((t) => t.id === beforeId) : -1;
+  if (before !== -1) {
+    const target = ordered[before];
+    if (!target) return fallback;
+    const prev = ordered[before - 1];
+    return prev ? (prev.position + target.position) / 2 : target.position - POSITION_GAP;
+  }
+
+  const after = afterId !== null ? ordered.findIndex((t) => t.id === afterId) : -1;
+  if (after !== -1) {
+    const target = ordered[after];
+    if (!target) return fallback;
+    const next = ordered[after + 1];
+    return next ? (target.position + next.position) / 2 : target.position + POSITION_GAP;
+  }
+
+  if (placement === 'top') {
+    return ordered.length ? Math.min(...ordered.map((t) => t.position)) - POSITION_GAP : POSITION_GAP;
+  }
+  return fallback;
+}
+
+// ---------------------------------------------------------------------------
 // Resources
 // ---------------------------------------------------------------------------
 
@@ -804,6 +848,22 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
         column_title: z.string().optional().describe('Move to a column by title within the task’s board'),
         list_id: z.number().int().positive().nullish(),
         project_id: z.number().int().positive().nullish(),
+        placement: z
+          .enum(['top', 'bottom'])
+          .optional()
+          .describe('Where to place the task in its (destination) column when no neighbour is given'),
+        before_task_id: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe('Place the task immediately before this task in its (destination) column'),
+        after_task_id: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe('Place the task immediately after this task in its (destination) column'),
         labels: z.array(z.string()).optional().describe('Replace every label on the task'),
         add_labels: z.array(z.string()).optional().describe('Add labels, skipping any that already exist (case-insensitive)'),
         remove_labels: z.array(z.string()).optional().describe('Remove labels by name (case-insensitive)'),
@@ -860,6 +920,25 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
             body.customFields = resolveMcpCustomFields(visibleCustomFields(bootstrap, ctx), args.custom_fields);
           }
           if (args.visibility !== undefined) body.visibility = args.visibility;
+          if (
+            args.before_task_id !== undefined ||
+            args.after_task_id !== undefined ||
+            args.placement !== undefined
+          ) {
+            const destColumnId = columnId ?? task.columnId;
+            const lane = bootstrap.tasks.filter(
+              (t) =>
+                (ctx.allowPrivate || t.visibility === 'family') &&
+                t.columnId === destColumnId &&
+                t.id !== args.task_id,
+            );
+            body.position = computeDropPosition(
+              lane,
+              args.before_task_id ?? null,
+              args.after_task_id ?? null,
+              args.placement,
+            );
+          }
 
           const updated = await callFamilyRoute<{ task: RouteTask }>({
             ...ctx,
@@ -886,11 +965,28 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
         task_id: z.number().int().positive().describe('The task id'),
         column_id: z.number().int().positive().optional().describe('Destination column id'),
         column_title: z.string().optional().describe('Destination column title (used when column_id is absent)'),
+        priority: PRIORITY.optional().describe('Set the task’s priority as part of the move'),
+        placement: z
+          .enum(['top', 'bottom'])
+          .optional()
+          .describe('Where to place the task in the destination column when no neighbour is given'),
+        before_task_id: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe('Place the task immediately before this task in the destination column'),
+        after_task_id: z
+          .number()
+          .int()
+          .positive()
+          .optional()
+          .describe('Place the task immediately after this task in the destination column'),
         comment: z.string().max(4000).optional().describe('Optional note to attach, recorded with the transition'),
       },
       annotations: UPDATE,
     },
-    async ({ task_id, column_id, column_title, comment }) => {
+    async ({ task_id, column_id, column_title, priority, placement, before_task_id, after_task_id, comment }) => {
       try {
         return await withWrite(ctx, async () => {
           if (column_id === undefined && !column_title) {
@@ -920,11 +1016,20 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
           const fromColumn = columns.find((c) => c.id === task.columnId) ?? null;
           const toColumn = columns.find((c) => c.id === destination) ?? null;
 
+          const body: Record<string, unknown> = { columnId: destination };
+          if (priority !== undefined) body.priority = priority;
+          if (before_task_id !== undefined || after_task_id !== undefined || placement !== undefined) {
+            const lane = bootstrap.tasks.filter(
+              (t) => (ctx.allowPrivate || t.visibility === 'family') && t.columnId === destination && t.id !== task_id,
+            );
+            body.position = computeDropPosition(lane, before_task_id ?? null, after_task_id ?? null, placement);
+          }
+
           const updated = await callFamilyRoute<{ task: RouteTask }>({
             ...ctx,
             path: `/api/v1/tasks/${task_id}`,
             method: 'PATCH',
-            body: { columnId: destination },
+            body,
             tool: 'move_task_column',
           });
 
