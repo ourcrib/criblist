@@ -6,6 +6,7 @@
 // go through here so a project created by registration looks exactly like one
 // created by the API.
 import type { SqliteFacade } from './db-core';
+import { visibilityClause } from './visibility';
 
 export type Visibility = 'private' | 'family';
 export type ProjectView = 'list' | 'board';
@@ -490,17 +491,72 @@ export interface CreateTaskInput {
   position?: number;
 }
 
+export interface TaskBoardScope {
+  listId: number | null;
+  projectId: number | null;
+}
+
+/**
+ * Resolve a card's lane against real board columns. Without `board`, columns
+ * owned by either a nested list or its parent project are valid and the list's
+ * first column is the fallback. With `board`, match that view's columns only.
+ */
+export async function effectiveTaskColumnId(
+  db: SqliteFacade,
+  input: Pick<CreateTaskInput, 'listId' | 'projectId' | 'columnId'>,
+  board?: TaskBoardScope,
+): Promise<number | null> {
+  const current = input.columnId ?? null;
+  const loadColumns = async (parentColumn: 'list_id' | 'project_id', parentId: number) => {
+    const result = await db.execute({
+      sql: `SELECT id FROM board_columns WHERE ${parentColumn} = ? ORDER BY position, id`,
+      args: [parentId],
+    });
+    return result.rows.map((row) => Number((row as { id: number }).id));
+  };
+
+  let columns: number[] = [];
+  let fallbackColumns: number[] = [];
+  if (board) {
+    if (board.listId !== null) columns = await loadColumns('list_id', board.listId);
+    else if (board.projectId !== null) columns = await loadColumns('project_id', board.projectId);
+    fallbackColumns = columns;
+  } else {
+    const listId = input.listId ?? null;
+    const projectId = input.projectId ?? null;
+    const listColumns = listId !== null ? await loadColumns('list_id', listId) : [];
+    const projectColumns = projectId !== null ? await loadColumns('project_id', projectId) : [];
+    columns = [...listColumns, ...projectColumns];
+    fallbackColumns = listColumns.length > 0 ? listColumns : projectColumns;
+  }
+  if (current !== null && columns.includes(current)) return current;
+  const first = fallbackColumns[0];
+  return first === undefined ? current : first;
+}
+
 export async function createTask(db: SqliteFacade, input: CreateTaskInput): Promise<number> {
   const now = isoNow();
   const completed = input.completed ? 1 : 0;
   const customFields = normalizeCustomFieldValues(input.customFields ?? {});
+  const columnId = await effectiveTaskColumnId(db, input);
+  let position = input.position;
+  if (position === undefined) {
+    const siblings = await db.execute({
+      sql: `SELECT MAX(position) AS max_position FROM tasks
+            WHERE project_id IS ? AND list_id IS ? AND column_id IS ?
+              AND ${visibilityClause(input.ownerUserId)}`,
+      args: [input.projectId ?? null, input.listId ?? null, columnId, input.ownerUserId],
+    });
+    const maxPosition = (siblings.rows[0] as { max_position?: number | null } | undefined)?.max_position;
+    position = maxPosition === null || maxPosition === undefined ? 1024 : Number(maxPosition) + 1024;
+  }
   const res = await db.execute({
     sql: `INSERT INTO tasks (list_id, project_id, column_id, title, notes, visibility, owner_user_id, assigned_to_user_id, priority, starred, my_day_date, due_date, recurrence_rule, labels_json, custom_fields_json, completed, completed_at, completed_by_user_id, position, created_at, updated_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       input.listId ?? null,
       input.projectId ?? null,
-      input.columnId ?? null,
+      columnId,
       input.title,
       input.notes ?? null,
       input.visibility ?? 'family',
@@ -516,7 +572,7 @@ export async function createTask(db: SqliteFacade, input: CreateTaskInput): Prom
       completed,
       completed ? now : null,
       completed ? input.ownerUserId : null,
-      input.position ?? 0,
+      position,
       now,
       now,
     ],

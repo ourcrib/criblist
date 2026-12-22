@@ -6,7 +6,15 @@
 	import { Plus, X, MoreHorizontal, MoveRight, Check, GripVertical, ArrowLeft, ArrowRight } from 'lucide-svelte';
 	import { onDestroy } from 'svelte';
 	import { appStore, columnsFor, containerActions, customFieldsForContainer, taskActions } from '$lib/stores/app';
-	import { groupTasksByLabel, sortTasks, taskMatchesLabels, UNLABELED } from '$lib/sort';
+	import {
+		computeDropPosition,
+		groupTasksByLabel,
+		SORT_MODE_LABELS,
+		sortTasks,
+		TASK_POSITION_GAP,
+		taskMatchesLabels,
+		UNLABELED
+	} from '$lib/sort';
 	import {
 		formatCost,
 		isCompletionColumn,
@@ -14,7 +22,7 @@
 		labelColorClass
 	} from '$lib/format';
 	import type { TaskCreate } from '$lib/api';
-	import type { Column, ColumnRole, Container, SortMode, Task } from '$lib/types';
+	import type { Column, ColumnRole, Container, Priority, SortMode, Task } from '$lib/types';
 	import TaskCard from './TaskCard.svelte';
 	import LabelFilterBar from './LabelFilterBar.svelte';
 	import Modal from './Modal.svelte';
@@ -28,6 +36,8 @@
 
 	let dragTaskId: number | null = null;
 	let dragOverColumn: number | null = null;
+	let dragInsertIndex: number | null = null;
+	let dragInsertPriority: Priority | null = null;
 	let dragColumnId: number | null = null;
 	let dragColumnOver: number | null = null;
 	let dragColumnBefore = true;
@@ -53,6 +63,9 @@
 	let triageTask: Task | null = null;
 	let triageColumnId: number | null = null;
 	let triageNote = '';
+	type TriagePlacement = 'keep' | 'top' | 'up' | 'down' | 'bottom';
+	let triagePlacement: TriagePlacement = 'keep';
+	let triagePriority: Priority = 'normal';
 
 	$: columns = columnsFor(container);
 	$: if (columns.length > 0 && !columns.some((c) => c.id === mobileColumn)) {
@@ -72,6 +85,22 @@
 			sortMode
 		)
 	}));
+	$: canOrderSlots = sortMode === 'manual' || sortMode === 'priority';
+	$: triageSameColumn = Boolean(triageTask && triageColumnId === bucketFor(triageTask));
+	$: triageDestinationItems =
+		triageTask && triageColumnId !== null
+			? sortTasks(visibleTasks.filter((t) => bucketFor(t) === triageColumnId), sortMode)
+			: [];
+	$: triageRankItems =
+		sortMode === 'priority'
+			? triageDestinationItems.filter((t) => t.priority === triagePriority)
+			: triageDestinationItems;
+	$: triageCurrentIndex = triageTask ? triageRankItems.findIndex((t) => t.id === triageTask?.id) : -1;
+	$: triageCanKeep = Boolean(
+		triageTask &&
+		triageSameColumn &&
+		(sortMode === 'manual' || (sortMode === 'priority' && triageTask.priority === triagePriority))
+	);
 
 	interface LaneGroup {
 		key: string;
@@ -109,28 +138,164 @@
 	$: boardPricedCount = pricedCount(visibleTasks, currencyKey);
 	$: boardCostText = currencyKey && boardPricedCount > 0 ? formatCost(costTotal(visibleTasks, currencyKey)) : '';
 
+	function laneItems(columnId: number): Task[] {
+		return grouped.find((group) => group.column.id === columnId)?.items ?? [];
+	}
+	function clearCardDrag() {
+		dragTaskId = null;
+		dragOverColumn = null;
+		dragInsertIndex = null;
+		dragInsertPriority = null;
+	}
 	function onDragStart(event: DragEvent, task: Task) {
 		dragTaskId = task.id;
+		dragInsertPriority = task.priority;
 		event.dataTransfer?.setData('text/plain', String(task.id));
 		if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
 	}
 	function onDragEnd() {
-		dragTaskId = null;
-		dragOverColumn = null;
+		clearCardDrag();
 	}
-	function onDragOver(event: DragEvent, columnId: number) {
+	function setDragSlot(event: DragEvent, columnId: number, index: number, priority: Priority | null) {
 		event.preventDefault();
+		event.stopPropagation();
 		dragOverColumn = columnId;
+		dragInsertIndex = index;
+		dragInsertPriority = priority;
 		if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
 	}
+	function onDragOver(event: DragEvent, columnId: number) {
+		if (isColumnDrag(event)) return;
+		const items = laneItems(columnId);
+		const dragged = tasks.find((t) => t.id === dragTaskId) ?? null;
+		setDragSlot(
+			event,
+			columnId,
+			items.length,
+			sortMode === 'priority' ? (items[items.length - 1]?.priority ?? dragged?.priority ?? null) : null
+		);
+	}
+	function onCardDragOver(event: DragEvent, columnId: number, index: number, task: Task) {
+		if (!canOrderSlots || isColumnDrag(event)) return;
+		const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+		const before = event.clientY < rect.top + rect.height / 2;
+		setDragSlot(event, columnId, before ? index : index + 1, sortMode === 'priority' ? task.priority : null);
+	}
+	function onHeaderDragOver(event: DragEvent, columnId: number) {
+		if (!canOrderSlots || isColumnDrag(event)) return;
+		const first = laneItems(columnId)[0];
+		setDragSlot(event, columnId, 0, sortMode === 'priority' ? (first?.priority ?? null) : null);
+	}
+	function showInsertLine(columnId: number, index: number, items: Task[]): boolean {
+		if (!canOrderSlots || dragOverColumn !== columnId || dragInsertIndex !== index || dragTaskId === null) {
+			return false;
+		}
+		const dragged = tasks.find((t) => t.id === dragTaskId);
+		if (!dragged || bucketFor(dragged) !== columnId) return true;
+		const sourceIndex = items.findIndex((t) => t.id === dragTaskId);
+		const unchanged = sourceIndex >= 0 && (index === sourceIndex || index === sourceIndex + 1);
+		return !unchanged || (sortMode === 'priority' && dragInsertPriority !== dragged.priority);
+	}
+	/** Place among a lane (or one priority band), rebalancing only exhausted gaps. */
+	async function placeTask(
+		task: Task,
+		columnId: number,
+		rankItems: Task[],
+		insertIndex: number,
+		priority: Priority,
+		note: string | null = null,
+		asTriage = false
+	) {
+		const sameColumn = bucketFor(task) === columnId;
+		const sourceIndex = rankItems.findIndex((t) => t.id === task.id);
+		const targetIndex = Math.max(0, Math.min(insertIndex, rankItems.length));
+		if (sameColumn && sourceIndex >= 0 && (targetIndex === sourceIndex || targetIndex === sourceIndex + 1)) {
+			if (!asTriage && priority === task.priority) return;
+			if (asTriage) await taskActions.triage(task.id, columnId, task.position, note, priority, container);
+			else await taskActions.move(task.id, columnId, task.position, priority, container);
+			return;
+		}
+		const without = rankItems.filter((t) => t.id !== task.id);
+		const adjustedIndex = Math.max(
+			0,
+			Math.min(sameColumn && sourceIndex >= 0 && targetIndex > sourceIndex ? targetIndex - 1 : targetIndex, without.length)
+		);
+		const previous = without[adjustedIndex - 1] ?? null;
+		const next = without[adjustedIndex] ?? null;
+		let position = computeDropPosition(previous, next);
+		if (position === null) {
+			const rebalanced = await taskActions.reorder({
+				listId: container.kind === 'list' ? container.id : null,
+				projectId: container.kind === 'project' ? container.id : null,
+				columnId,
+				orderedTaskIds: without.map((t) => t.id)
+			});
+			if (!rebalanced) return;
+			const spacedPrevious = adjustedIndex > 0 ? { position: adjustedIndex * TASK_POSITION_GAP } : null;
+			const spacedNext =
+				adjustedIndex < without.length ? { position: (adjustedIndex + 1) * TASK_POSITION_GAP } : null;
+			position = computeDropPosition(spacedPrevious, spacedNext) ?? (adjustedIndex + 1) * TASK_POSITION_GAP;
+		}
+		if (asTriage) await taskActions.triage(task.id, columnId, position, note, priority, container);
+		else await taskActions.move(task.id, columnId, position, priority, container);
+	}
+	async function appendTask(
+		task: Task,
+		columnId: number,
+		note: string | null = null,
+		asTriage = false,
+		priority: Priority = task.priority
+	) {
+		const items = tasks
+			.filter((candidate) => candidate.id !== task.id && bucketFor(candidate) === columnId)
+			.sort((a, b) => a.position - b.position || a.id - b.id);
+		await placeTask(task, columnId, items, items.length, priority, note, asTriage);
+	}
 	async function onDrop(event: DragEvent, columnId: number) {
+		if (isColumnDrag(event)) return;
 		event.preventDefault();
+		event.stopPropagation();
 		const id = dragTaskId ?? Number(event.dataTransfer?.getData('text/plain'));
-		dragOverColumn = null;
-		dragTaskId = null;
-		if (!id) return;
-		const position = tasks.filter((t) => bucketFor(t) === columnId).length;
-		await taskActions.move(id, columnId, position);
+		const task = tasks.find((t) => t.id === id) ?? null;
+		const items = laneItems(columnId);
+		const index = dragOverColumn === columnId ? dragInsertIndex : null;
+		const priority = dragOverColumn === columnId ? dragInsertPriority : null;
+		clearCardDrag();
+		if (!task) return;
+		if (!canOrderSlots) {
+			if (bucketFor(task) === columnId) return;
+			await appendTask(task, columnId);
+			return;
+		}
+		const sourceIndex = items.findIndex((t) => t.id === task.id);
+		const targetIndex = index ?? (bucketFor(task) === columnId ? sourceIndex : items.length);
+		await placeTask(task, columnId, items, Math.max(0, targetIndex), priority ?? task.priority);
+	}
+	function quickItems(task: Task): Task[] {
+		const columnId = bucketFor(task);
+		if (columnId === null) return [];
+		const items = laneItems(columnId);
+		return sortMode === 'priority' ? items.filter((t) => t.priority === task.priority) : items;
+	}
+	function quickIndex(task: Task): number {
+		return quickItems(task).findIndex((t) => t.id === task.id);
+	}
+	function quickCanUp(task: Task): boolean {
+		return canOrderSlots && quickIndex(task) > 0;
+	}
+	function quickCanDown(task: Task): boolean {
+		const items = quickItems(task);
+		const index = items.findIndex((t) => t.id === task.id);
+		return canOrderSlots && index >= 0 && index < items.length - 1;
+	}
+	async function moveTaskBy(task: Task, delta: -1 | 1) {
+		if (!canOrderSlots) return;
+		const columnId = bucketFor(task);
+		if (columnId === null) return;
+		const items = quickItems(task);
+		const index = items.findIndex((t) => t.id === task.id);
+		if (index < 0 || (delta < 0 ? index === 0 : index === items.length - 1)) return;
+		await placeTask(task, columnId, items, delta < 0 ? index - 1 : index + 2, task.priority);
 	}
 
 	async function addCard(event: SubmitEvent, columnId: number) {
@@ -173,19 +338,55 @@
 
 	function openTriage(task: Task) {
 		triageTask = task;
-		triageColumnId = task.columnId;
+		triageColumnId = bucketFor(task);
+		triagePriority = task.priority;
+		triagePlacement = 'keep';
 		triageNote = '';
 	}
+	function selectTriageColumn(columnId: number) {
+		triageColumnId = columnId;
+		triagePlacement =
+			triageTask &&
+			columnId === bucketFor(triageTask) &&
+			(sortMode === 'manual' || (sortMode === 'priority' && triageTask.priority === triagePriority))
+				? 'keep'
+				: 'bottom';
+	}
+	function selectTriagePriority(value: string) {
+		const priority = value as Priority;
+		triagePriority = priority;
+		triagePlacement =
+			triageTask &&
+			triageColumnId === bucketFor(triageTask) &&
+			(sortMode === 'manual' || (sortMode === 'priority' && triageTask.priority === priority))
+				? 'keep'
+				: 'bottom';
+	}
 	async function submitTriage() {
-		if (!triageTask) return;
-		const dest = columns.find((c) => c.id === triageColumnId);
-		if (!dest) return;
-		const position = tasks.filter((t) => bucketFor(t) === dest.id).length;
-		const id = triageTask.id;
+		if (!triageTask || triageColumnId === null) return;
+		const task = triageTask;
+		const columnId = triageColumnId;
 		const note = triageNote;
+		const priority = triagePriority;
+		const placement = triagePlacement;
+		const items = triageRankItems;
+		const currentIndex = triageCurrentIndex;
+		const sameColumn = bucketFor(task) === columnId;
+		const keep = triageCanKeep && placement === 'keep';
 		triageTask = null;
 		triageNote = '';
-		await taskActions.triage(id, dest.id, position, note);
+		if (!canOrderSlots || keep) {
+			if (!sameColumn) await appendTask(task, columnId, note, true, priority);
+			else await taskActions.triage(task.id, columnId, task.position, note, priority, container);
+			return;
+		}
+		let insertIndex = items.length;
+		if (placement === 'top') insertIndex = 0;
+		else if (placement === 'up' && currentIndex > 0) insertIndex = currentIndex - 1;
+		else if (placement === 'down' && currentIndex >= 0 && currentIndex < items.length - 1) {
+			insertIndex = currentIndex + 2;
+		}
+		await placeTask(task, columnId, items, insertIndex, priority, note, true);
 	}
 	function triageTone(column: Column): string {
 		if (isCompletionColumn(column)) return 'bg-ok text-ok-text border-ok-line';
@@ -365,7 +566,11 @@
 				else void onDrop(e, group.column.id);
 			}}
 			on:dragleave={() => {
-				if (dragOverColumn === group.column.id) dragOverColumn = null;
+				if (dragOverColumn === group.column.id) {
+					dragOverColumn = null;
+					dragInsertIndex = null;
+					dragInsertPriority = null;
+				}
 				if (dragColumnOver === group.column.id) dragColumnOver = null;
 			}}
 		>
@@ -375,7 +580,15 @@
 					aria-hidden="true"
 				></div>
 			{/if}
-			<header class="flex items-center gap-1.5 px-1 pb-2">
+			<header
+				class="flex items-center gap-1.5 px-1 pb-2"
+				role="group"
+				aria-label="{group.column.title} controls"
+				on:dragover={(e) => onHeaderDragOver(e, group.column.id)}
+				on:drop={(e) => {
+					if (!isColumnDrag(e)) void onDrop(e, group.column.id);
+				}}
+			>
 				<button
 					type="button"
 					draggable="true"
@@ -521,18 +734,35 @@
 							<span class="rounded-full bg-surface px-1.5 text-ink-soft">{lg.tasks.length}</span>
 						</p>
 					{/if}
-					{#each lg.tasks as task (task.id)}
-						<div class={dragTaskId === task.id ? 'opacity-50' : ''}>
+					{#each lg.tasks as task, taskIndex (task.id)}
+						{#if showInsertLine(group.column.id, taskIndex, group.items)}
+							<div class="pointer-events-none h-1 rounded-full bg-accent" aria-hidden="true"></div>
+						{/if}
+						<div
+							class={dragTaskId === task.id ? 'opacity-50' : ''}
+							role="presentation"
+							on:dragover={(e) => onCardDragOver(e, group.column.id, taskIndex, task)}
+							on:drop={(e) => {
+								if (canOrderSlots && !isColumnDrag(e)) void onDrop(e, group.column.id);
+							}}
+						>
 							<TaskCard
 								{task}
 								members={$appStore.members}
 								onDragStart={(e) => onDragStart(e, task)}
 								onDragEnd={onDragEnd}
 								onMove={() => openTriage(task)}
+								onMoveUp={canOrderSlots ? () => void moveTaskBy(task, -1) : null}
+								onMoveDown={canOrderSlots ? () => void moveTaskBy(task, 1) : null}
+								canMoveUp={quickCanUp(task)}
+								canMoveDown={quickCanDown(task)}
 							/>
 						</div>
 					{/each}
 				{/each}
+				{#if showInsertLine(group.column.id, group.items.length, group.items)}
+					<div class="pointer-events-none h-1 rounded-full bg-accent" aria-hidden="true"></div>
+				{/if}
 			</div>
 
 			{#if composer === group.column.id}
@@ -615,7 +845,7 @@
 <Modal open={triageTask !== null} title="Triage & Move" onClose={() => (triageTask = null)}>
 	<div class="space-y-4">
 		<p class="text-sm text-ink-soft">
-			Move <span class="font-semibold text-ink">{triageTask?.title}</span> to a column, and optionally leave a note.
+			Choose a column, spot, and priority for <span class="font-semibold text-ink">{triageTask?.title}</span>, and optionally leave a note.
 		</p>
 
 		<div class="flex flex-col gap-1.5">
@@ -629,7 +859,7 @@
 						? triageTone(column)
 						: 'border-line-soft bg-surface text-ink hover:border-line'}"
 					aria-pressed={selected}
-					on:click={() => (triageColumnId = column.id)}
+					on:click={() => selectTriageColumn(column.id)}
 				>
 					<span class="flex-1 font-medium">{column.title}</span>
 					{#if completion}
@@ -644,6 +874,54 @@
 					</span>
 				</button>
 			{/each}
+		</div>
+
+		<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+			<div>
+				<label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-ink-soft" for="triage-position">
+					Position in column
+				</label>
+				<select
+					id="triage-position"
+					class="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink disabled:opacity-60"
+					bind:value={triagePlacement}
+					disabled={!canOrderSlots}
+				>
+					{#if !canOrderSlots}
+						<option value="keep">Sorted by {SORT_MODE_LABELS[sortMode]}</option>
+					{:else}
+						{#if triageCanKeep}
+							<option value="keep">
+								Keep current spot{triageCurrentIndex >= 0 ? ` (#${triageCurrentIndex + 1} of ${triageRankItems.length})` : ''}
+							</option>
+						{/if}
+						<option value="top">Top of column (#1)</option>
+						{#if triageSameColumn && triageCurrentIndex > 0}
+							<option value="up">Move up one</option>
+						{/if}
+						{#if triageSameColumn && triageCurrentIndex >= 0 && triageCurrentIndex < triageRankItems.length - 1}
+							<option value="down">Move down one</option>
+						{/if}
+						<option value="bottom">Bottom of column</option>
+					{/if}
+				</select>
+			</div>
+			<div>
+				<label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-ink-soft" for="triage-priority">
+					Priority
+				</label>
+				<select
+					id="triage-priority"
+					class="h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink"
+					value={triagePriority}
+					on:change={(e) => selectTriagePriority(e.currentTarget.value)}
+				>
+					<option value="low">Low</option>
+					<option value="normal">Normal</option>
+					<option value="high">High</option>
+					<option value="urgent">Urgent</option>
+				</select>
+			</div>
 		</div>
 
 		<div>
@@ -673,7 +951,7 @@
 				disabled={triageColumnId === null}
 				on:click={submitTriage}
 			>
-				<MoveRight size={16} strokeWidth={2.4} /> Move
+				<MoveRight size={16} strokeWidth={2.4} /> {triageSameColumn ? 'Save' : 'Move'}
 			</button>
 		</div>
 	</div>

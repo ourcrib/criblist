@@ -96,9 +96,15 @@ On each item row:
 Flip **`[ List | Board ]`** to **Board** when tasks move through stages (*To do
 → Doing → Done*, or *Ideas → Approved → Purchased*):
 
-- **Move cards** by dragging them between columns on a computer, or use the
-  one-tap **Triage / Move** button on a card (which also lets you leave a quick
-  note explaining why it moved, like *Proposed → Rejected: out of stock*).
+- **Move cards** by dragging them to an exact spot within a column or into
+  another column on a computer. On a phone, use the card's **↑** and **↓**
+  buttons for one-spot moves. With a keyboard, focus a card and press
+  **Alt+↑** or **Alt+↓**. Non-normal priorities show a small flag on the card.
+- **Triage a card** with **Triage / Move**. You can change its column, place it
+  at the top or bottom, move it one spot, change its priority, or leave a quick
+  note explaining the change (like *Proposed → Rejected: out of stock*). If you
+  keep it in the same column, its current place is kept unless you choose
+  another.
 - **Add cards straight to a column** using the **+ Add a card** button at the
   bottom of any column.
 - **Reorder or insert columns** — drag a column by its grip handle, or tap a

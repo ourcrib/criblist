@@ -3,7 +3,20 @@
 	// from the board. The metadata row is compact and readable — an optional cost
 	// badge, up to three label badges (with a +N overflow), a 2-line notes
 	// preview, a link indicator, and any feedback count — never a pill wall.
-	import { Star, CalendarDays, Check, Lock, Users, MoveRight, Link2, MessageSquare, Gift } from 'lucide-svelte';
+	import {
+		ArrowDown,
+		ArrowUp,
+		Star,
+		CalendarDays,
+		Check,
+		Flag,
+		Lock,
+		Users,
+		MoveRight,
+		Link2,
+		MessageSquare,
+		Gift
+	} from 'lucide-svelte';
 	import { appStore, containerOf, taskActions } from '$lib/stores/app';
 	import { uiActions, uiStore } from '$lib/stores/ui';
 	import {
@@ -13,6 +26,7 @@
 		formatDue,
 		labelColorClass,
 		labelBadgeText,
+		PRIORITY_LABEL,
 		prioritizeCardLabels,
 		safeHttpUrl
 	} from '$lib/format';
@@ -25,6 +39,10 @@
 	export let onDragStart: (event: DragEvent) => void = () => {};
 	export let onDragEnd: (event: DragEvent) => void = () => {};
 	export let onMove: (() => void) | null = null;
+	export let onMoveUp: (() => void) | null = null;
+	export let onMoveDown: (() => void) | null = null;
+	export let canMoveUp = false;
+	export let canMoveDown = false;
 
 	$: subtasks = task.subtasks ?? [];
 	$: subDone = subtasks.filter((s) => s.completed).length;
@@ -51,10 +69,31 @@
 	$: claimHidden = Boolean(claimContainer?.publicHideClaims) && !$uiStore.revealClaims;
 	$: claimLabel = task.claimedByName ? `Claimed by ${task.claimedByName}` : 'Claimed';
 
+	function priorityClass(priority: Task['priority']): string {
+		if (priority === 'urgent') return 'bg-danger text-danger-text';
+		if (priority === 'high') return 'bg-accent-soft text-ink';
+		return 'bg-surface2 text-ink-soft';
+	}
+	function moveUp() {
+		if (canMoveUp) onMoveUp?.();
+	}
+	function moveDown() {
+		if (canMoveDown) onMoveDown?.();
+	}
 	function open() {
 		uiActions.openSheet(task.id);
 	}
 	function onKeydown(event: KeyboardEvent) {
+		if (event.altKey && event.key === 'ArrowUp') {
+			event.preventDefault();
+			moveUp();
+			return;
+		}
+		if (event.altKey && event.key === 'ArrowDown') {
+			event.preventDefault();
+			moveDown();
+			return;
+		}
 		if (event.key === 'Enter' || event.key === ' ') {
 			event.preventDefault();
 			open();
@@ -151,6 +190,14 @@
 	{/if}
 
 	<div class="mt-2.5 flex flex-wrap items-center gap-1.5">
+		{#if task.priority !== 'normal'}
+			<span
+				class="inline-flex h-6 items-center gap-1 rounded-full px-2 text-[11px] font-semibold {priorityClass(task.priority)}"
+			>
+				<Flag size={11} strokeWidth={2.4} /> {PRIORITY_LABEL[task.priority]}
+			</span>
+		{/if}
+
 		{#if task.dueDate}
 			<span
 				class="inline-flex h-6 items-center gap-1 rounded-full px-2 text-[11px] font-semibold {tone ===
@@ -208,12 +255,38 @@
 	</div>
 
 	{#if onMove}
-		<button
-			type="button"
-			class="mt-2.5 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-line-soft text-sm font-semibold text-ink-soft hover:text-ink"
-			on:click|stopPropagation={onMove}
-		>
-			<MoveRight size={16} strokeWidth={2.4} /> Triage / Move
-		</button>
+		<div class="mt-2.5 flex items-center gap-1.5">
+			{#if onMoveUp}
+				<button
+					type="button"
+					class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line-soft text-ink-soft hover:text-ink disabled:opacity-35"
+					aria-label="Move {task.title} up"
+					title="Move up (Alt+↑)"
+					disabled={!canMoveUp}
+					on:click|stopPropagation={moveUp}
+				>
+					<ArrowUp size={16} strokeWidth={2.4} />
+				</button>
+			{/if}
+			{#if onMoveDown}
+				<button
+					type="button"
+					class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line-soft text-ink-soft hover:text-ink disabled:opacity-35"
+					aria-label="Move {task.title} down"
+					title="Move down (Alt+↓)"
+					disabled={!canMoveDown}
+					on:click|stopPropagation={moveDown}
+				>
+					<ArrowDown size={16} strokeWidth={2.4} />
+				</button>
+			{/if}
+			<button
+				type="button"
+				class="flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg border border-line-soft px-2 text-sm font-semibold text-ink-soft hover:text-ink"
+				on:click|stopPropagation={onMove}
+			>
+				<MoveRight size={16} strokeWidth={2.4} /> <span class="truncate">Triage / Move</span>
+			</button>
+		</div>
 	{/if}
 </article>

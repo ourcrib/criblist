@@ -815,6 +815,13 @@ export interface TaskCreate {
 	position?: number;
 }
 
+export interface TaskReorder {
+	listId?: number | null;
+	projectId?: number | null;
+	columnId: number | null;
+	orderedTaskIds: number[];
+}
+
 export interface TaskUpdate {
 	title?: string;
 	notes?: string | null;
@@ -838,6 +845,9 @@ export const tasksAPI = {
 	create: (body: TaskCreate) => api.post<{ task: Task }>('/tasks', body).then((r) => r.data.task),
 	update: (id: number, body: TaskUpdate) =>
 		api.patch<{ task: Task }>(`/tasks/${id}`, body).then((r) => r.data.task),
+	/** Re-space visible neighbors only when a midpoint gap has collapsed. */
+	reorder: (body: TaskReorder) =>
+		api.post<{ tasks: Task[] }>('/tasks/reorder', body).then((r) => r.data.tasks),
 	remove: (id: number) => api.delete(`/tasks/${id}`).then((r) => r.data),
 	/** One item's merged timeline (who created it, who checked it off, …). */
 	activity: (taskId: number) =>
@@ -1044,6 +1054,7 @@ export const templatesAPI = {
 export type OutboxOp =
 	| { op: 'task.create'; tempId: number; body: TaskCreate; queuedAt: string }
 	| { op: 'task.update'; id: number; patch: TaskUpdate; queuedAt: string }
+	| { op: 'task.reorder'; body: TaskReorder; queuedAt: string }
 	| { op: 'task.delete'; id: number; queuedAt: string }
 	| { op: 'subtask.create'; tempId: number; taskId: number; title: string; position: number; queuedAt: string }
 	| { op: 'subtask.update'; id: number; patch: { title?: string; completed?: boolean }; queuedAt: string }
@@ -1087,9 +1098,14 @@ export function enqueue(op: NewOutboxOp): void {
 	writeQueue(queue);
 }
 
+function queuedReorderReferences(queue: OutboxOp[], tempId: number): boolean {
+	return queue.some((op) => op.op === 'task.reorder' && op.body.orderedTaskIds.includes(tempId));
+}
+
 /**
- * Fold a follow-up edit into a task that is still queued for creation, so an
- * offline "create then check it off" replays as a single create.
+ * Fold a follow-up edit into a task that is still queued for creation. Once an
+ * earlier rebalance depends on that create's original lane, preserve replay
+ * order with a separate update instead of rewriting history.
  */
 export function amendQueuedCreate(tempId: number, patch: TaskUpdate): boolean {
 	const queue = readQueue();
@@ -1097,6 +1113,10 @@ export function amendQueuedCreate(tempId: number, patch: TaskUpdate): boolean {
 	if (idx === -1) return false;
 	const entry = queue[idx];
 	if (entry.op !== 'task.create') return false;
+	if (queuedReorderReferences(queue, tempId)) {
+		enqueue({ op: 'task.update', id: tempId, patch });
+		return true;
+	}
 	// `completed` is not part of the create body; it maps onto nothing there, so
 	// it is dropped and the later state is represented by the local row only.
 	const { completed, ...rest } = patch;
@@ -1106,9 +1126,13 @@ export function amendQueuedCreate(tempId: number, patch: TaskUpdate): boolean {
 	return true;
 }
 
-/** Drop a queued create entirely (the task was deleted before it synced). */
+/** Drop a queued create, or append its delete after a dependent rebalance. */
 export function dropQueuedCreate(tempId: number): boolean {
 	const queue = readQueue();
+	if (queuedReorderReferences(queue, tempId)) {
+		enqueue({ op: 'task.delete', id: tempId });
+		return true;
+	}
 	const next = queue.filter((o) => !(o.op === 'task.create' && o.tempId === tempId));
 	if (next.length === queue.length) return false;
 	writeQueue(next);
@@ -1139,6 +1163,12 @@ async function replayOp(op: OutboxOp, idMap: Map<number, number>): Promise<void>
 		}
 		case 'task.update':
 			await tasksAPI.update(mapId(idMap, op.id) as number, op.patch);
+			return;
+		case 'task.reorder':
+			await tasksAPI.reorder({
+				...op.body,
+				orderedTaskIds: op.body.orderedTaskIds.map((id) => mapId(idMap, id) as number)
+			});
 			return;
 		case 'task.delete':
 			await tasksAPI.remove(mapId(idMap, op.id) as number);
