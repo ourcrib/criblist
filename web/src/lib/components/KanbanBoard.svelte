@@ -133,17 +133,32 @@
 		dragOverTaskId = null;
 	}
 
-	/** One column's cards in physical `position, id` order (for drop math). */
-	function physicalLane(columnId: number): Task[] {
-		return visibleTasks
-			.filter((t) => bucketFor(t) === columnId)
-			.sort((a, b) => a.position - b.position || a.id - b.id);
+	/** Cards may be manually reordered only under manual or priority ordering. */
+	$: canReorderInLane = sortMode === 'manual' || sortMode === 'priority';
+
+	/** One column's cards in the order they render (manual = position, id). */
+	function renderedLane(columnId: number): Task[] {
+		return sortTasks(visibleTasks.filter((t) => bucketFor(t) === columnId), sortMode);
+	}
+
+	/** The column a task id currently lives in (for intra-lane no-op checks). */
+	function taskColumn(id: number): number | null {
+		const t = tasks.find((x) => x.id === id);
+		return t ? bucketFor(t) : null;
+	}
+
+	function isIntraLaneNoOp(id: number, columnId: number): boolean {
+		return !canReorderInLane && taskColumn(id) === columnId;
 	}
 
 	/**
 	 * The position (and, in priority sort mode, adopted priority) for a drop next
 	 * to `target` in `columnId`, plus whether the drop would actually reorder. A
-	 * null target appends to the end. Returns null for a self-adjacent no-op.
+	 * null target appends to the end. Neighbours are read from the *rendered*
+	 * order (`renderedLane`) so Move Up/Down in `priority` mode follows the tier,
+	 * not the physical position; the position itself is computed within the
+	 * target's own priority tier (`others.filter(priority === target.priority)`)
+	 * when sorting by priority, otherwise among all cards in physical order.
 	 */
 	function dropSpec(
 		id: number,
@@ -151,25 +166,43 @@
 		target: Task | null,
 		before: boolean,
 	): { position: number; priority?: Priority; changed: boolean } | null {
-		const lane = physicalLane(columnId);
-		const dragged = lane.find((t) => t.id === id);
+		const lane = renderedLane(columnId);
+		const draggedInLane = lane.find((t) => t.id === id);
+		const draggedTask = tasks.find((t) => t.id === id) ?? null;
+
 		if (target === null) {
 			const others = lane.filter((t) => t.id !== id);
 			const position = others.length ? Math.max(...others.map((t) => t.position)) + POSITION_GAP : POSITION_GAP;
 			const changed = lane.length === 0 || lane[lane.length - 1]?.id !== id;
 			return { position, changed };
 		}
+
 		const others = lane.filter((t) => t.id !== id);
 		const targetIdx = others.findIndex((t) => t.id === target.id);
 		if (targetIdx === -1) return { position: computeDropPosition(others, target.id, before), changed: true };
-		const position = computeDropPosition(others, target.id, before);
-		// Cross-column move: the dragged card is not in this lane's physical order.
-		if (!dragged) return { position, changed: true };
-		const insertIdx = before ? targetIdx : targetIdx + 1;
-		const order = [...others.slice(0, insertIdx), dragged, ...others.slice(insertIdx)];
-		const changed = order.some((t, i) => t.id !== lane[i]?.id);
+
+		// In priority mode, dropping onto (or next to) another tier adopts that
+		// neighbour's priority, and the gap is computed among same-priority cards.
+		const effectivePriority = sortMode === 'priority' ? target.priority : null;
+		const positionLane =
+			effectivePriority !== null
+				? others
+						.filter((t) => t.priority === effectivePriority)
+						.sort((a, b) => a.position - b.position || a.id - b.id)
+				: others.slice().sort((a, b) => a.position - b.position || a.id - b.id);
+		const position = computeDropPosition(positionLane, target.id, before);
+
 		const priority =
-			sortMode === 'priority' && target.priority !== dragged.priority ? target.priority : undefined;
+			sortMode === 'priority' && draggedTask && target.priority !== draggedTask.priority
+				? target.priority
+				: undefined;
+
+		// Cross-column move: the dragged card is not part of this lane's order.
+		if (!draggedInLane) return { position, priority, changed: true };
+
+		const insertIdx = before ? targetIdx : targetIdx + 1;
+		const order = [...others.slice(0, insertIdx), draggedInLane, ...others.slice(insertIdx)];
+		const changed = order.some((t, i) => t.id !== lane[i]?.id);
 		return { position, priority, changed: changed || priority !== undefined };
 	}
 
@@ -199,6 +232,13 @@
 		event.preventDefault();
 		event.stopPropagation();
 		dragOverColumn = columnId;
+		// Under due/alpha/label ordering an intra-lane drop cannot reorder, so no
+		// insertion bar; a drop into another column still works.
+		if (dragTaskId !== null && isIntraLaneNoOp(dragTaskId, columnId)) {
+			dragOverTaskId = null;
+			if (event.dataTransfer) event.dataTransfer.dropEffect = 'none';
+			return;
+		}
 		dragOverTaskId = task.id;
 		const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
 		dragTaskBefore = event.clientY < rect.top + rect.height / 2;
@@ -214,6 +254,7 @@
 		dragOverTaskId = null;
 		dragOverColumn = null;
 		if (!id || id === task.id) return;
+		if (isIntraLaneNoOp(id, columnId)) return;
 		const spec = dropSpec(id, columnId, task, before);
 		if (!spec || !spec.changed) return;
 		await moveTask(id, columnId, spec);
@@ -225,6 +266,7 @@
 		dragOverTaskId = null;
 		dragTaskId = null;
 		if (!id) return;
+		if (isIntraLaneNoOp(id, columnId)) return;
 		const spec = dropSpec(id, columnId, null, false);
 		if (!spec) return;
 		await moveTask(id, columnId, spec);
@@ -232,7 +274,7 @@
 
 	/** Reorder a card one slot up (-1) or down (+1) within its lane (buttons/keyboard). */
 	function cardCanMove(columnId: number, taskId: number, delta: -1 | 1): boolean {
-		const lane = physicalLane(columnId);
+		const lane = renderedLane(columnId);
 		const idx = lane.findIndex((t) => t.id === taskId);
 		if (idx === -1) return false;
 		return lane[idx + delta] !== undefined;
@@ -240,7 +282,7 @@
 	async function moveCardRelative(task: Task, delta: -1 | 1) {
 		const columnId = bucketFor(task);
 		if (columnId === null) return;
-		const lane = physicalLane(columnId);
+		const lane = renderedLane(columnId);
 		const idx = lane.findIndex((t) => t.id === task.id);
 		if (idx === -1) return;
 		const target = lane[idx + delta];
@@ -302,7 +344,7 @@
 		const dest = columns.find((c) => c.id === triageColumnId);
 		if (!dest) return;
 		const sameColumn = dest.id === task.columnId;
-		const lane = physicalLane(dest.id).filter((t) => t.id !== task.id);
+		const lane = renderedLane(dest.id).filter((t) => t.id !== task.id);
 		let position: number;
 		if (sameColumn && triagePlacement === 'keep') {
 			position = task.position;
@@ -316,10 +358,7 @@
 		const priority = triagePriority;
 		triageTask = null;
 		triageNote = '';
-		await taskActions.triage(id, dest.id, position, note);
-		if (priority !== task.priority) {
-			await taskActions.update(id, { priority });
-		}
+		await taskActions.triage(id, dest.id, position, note, priority);
 	}
 	function triageTone(column: Column): string {
 		if (isCompletionColumn(column)) return 'bg-ok text-ok-text border-ok-line';
@@ -683,8 +722,8 @@
 								onDragStart={(e) => onDragStart(e, task)}
 								onDragEnd={onDragEnd}
 								onMove={() => openTriage(task)}
-								onMoveUp={() => moveCardRelative(task, -1)}
-								onMoveDown={() => moveCardRelative(task, 1)}
+								onMoveUp={canReorderInLane ? () => moveCardRelative(task, -1) : null}
+								onMoveDown={canReorderInLane ? () => moveCardRelative(task, 1) : null}
 								canMoveUp={cardCanMove(group.column.id, task.id, -1)}
 								canMoveDown={cardCanMove(group.column.id, task.id, 1)}
 							/>
@@ -824,22 +863,26 @@
 		<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 			<div>
 				<p class="mb-1.5 text-xs font-bold uppercase tracking-wide text-ink-soft">Position in column</p>
-				<SegmentedControl
-					value={triagePlacement}
-					options={triageSameColumn
-						? [
-								{ value: 'top', label: 'Top' },
-								{ value: 'keep', label: 'Keep' },
-								{ value: 'bottom', label: 'Bottom' }
-							]
-						: [
-								{ value: 'top', label: 'Top' },
-								{ value: 'bottom', label: 'Bottom' }
-							]}
-					onChange={onTriagePlacement}
-					ariaLabel="Position in column"
-					full={true}
-				/>
+				{#if triageSameColumn && !canReorderInLane}
+					<p class="text-xs text-ink-soft">Card order is set by the active sort mode.</p>
+				{:else}
+					<SegmentedControl
+						value={triagePlacement}
+						options={triageSameColumn
+							? [
+									{ value: 'top', label: 'Top' },
+									{ value: 'keep', label: 'Keep' },
+									{ value: 'bottom', label: 'Bottom' }
+								]
+							: [
+									{ value: 'top', label: 'Top' },
+									{ value: 'bottom', label: 'Bottom' }
+								]}
+						onChange={onTriagePlacement}
+						ariaLabel="Position in column"
+						full={true}
+					/>
+				{/if}
 			</div>
 			<div>
 				<label class="mb-1.5 block text-xs font-bold uppercase tracking-wide text-ink-soft" for="triage-priority">

@@ -616,16 +616,20 @@ export const taskActions = {
 	},
 
 	/** Move a card and optionally attach a feedback note in one step. */
-	async triage(id: number, columnId: number, position: number, note?: string | null): Promise<void> {
+	async triage(id: number, columnId: number, position: number, note?: string | null, priority?: Priority): Promise<void> {
 		const state = get(appStore);
 		const task = state.tasks.find((t) => t.id === id);
 		if (task) {
 			const columns = columnsFor(containerOf(state, task));
 			const from = columns.find((c) => c.id === task.columnId)?.title ?? 'Unknown';
 			const to = columns.find((c) => c.id === columnId)?.title ?? 'Unknown';
-			await taskActions.move(id, columnId, position);
+			await taskActions.move(id, columnId, position, priority);
 			if (note && note.trim()) {
-				await commentActions.add(id, note, { transition: `${from} → ${to}` });
+				// Staying in the same column is not a transition, so don't stamp a
+				// redundant "To Do → To Do" badge on the note.
+				await commentActions.add(id, note, {
+					transition: task.columnId === columnId ? null : `${from} → ${to}`
+				});
 			}
 		}
 	}
