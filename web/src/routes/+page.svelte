@@ -159,6 +159,7 @@
 	let editOpen = false;
 	let editTitle = '';
 	let editVisibility: Visibility = 'private';
+	let editIncludeInMyDaySuggestions = true;
 	let editCustomFieldIds: number[] = [];
 	let saveOpen = false;
 	let saveMode: 'save' | 'update' = 'save';
@@ -220,6 +221,7 @@
 		if (!container) return;
 		editTitle = container.title;
 		editVisibility = container.visibility;
+		editIncludeInMyDaySuggestions = container.includeInMyDaySuggestions !== false;
 		editCustomFieldIds = [...(container.customFieldIds ?? [])];
 		menuOpen = false;
 		editOpen = true;
@@ -243,6 +245,7 @@
 		await containerActions.update(container.kind, container.id, {
 			title: editTitle.trim() || container.title,
 			visibility: editVisibility,
+			includeInMyDaySuggestions: editIncludeInMyDaySuggestions,
 			customFieldIds: editCustomFieldIds
 		});
 		editOpen = false;
@@ -563,6 +566,22 @@
 				]}
 				onChange={setEditVisibility}
 			/>
+		</div>
+		<div>
+			<label class="flex min-h-[44px] cursor-pointer items-start gap-3 rounded-xl border border-line-soft bg-surface px-3 py-3 hover:border-line">
+				<input
+					type="checkbox"
+					class="mt-0.5 h-4 w-4 shrink-0 rounded border-line text-primary focus:ring-accent"
+					bind:checked={editIncludeInMyDaySuggestions}
+				/>
+				<span class="min-w-0 flex-1">
+					<span class="block text-sm font-semibold text-ink">My Day suggestions</span>
+					<span class="mt-0.5 block text-xs leading-5 text-ink-soft">
+						Suggest tasks from this {container?.kind === 'project' ? 'project' : 'list'} in the Day Planner.
+						Tasks already in My Day and all other views stay unchanged.
+					</span>
+				</span>
+			</label>
 		</div>
 		<div>
 			<div class="mb-1.5 flex items-center justify-between gap-2">

@@ -54,7 +54,11 @@ lives in the codebase, and what is still **planned**.
   tasks (including undated ones) using due dates, weather category
   (`outdoor_friendly`, `indoor_preferred`, `neutral`), and how busy today's
   calendar is (`web/src/lib/my-day-planner.ts`). Suggestions can be added in one
-  tap or dismissed for the day.
+  tap or dismissed for the day. Each list/project has a persisted
+  `includeInMyDaySuggestions` setting (default **on**, family migration v11),
+  editable from **⋯ → Edit → My Day suggestions**. An excluded project also
+  covers its nested lists; exclusion affects only planner candidates, never
+  tasks already in My Day or any other view.
 
 ## 3. Tasks, Faceted Labels, Custom Fields & Feedback
 

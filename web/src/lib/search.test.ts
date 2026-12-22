@@ -23,6 +23,7 @@ function container(overrides: Partial<Container> & { id: number; title: string }
 		visibility: 'private',
 		defaultView: 'list',
 		sortMode: 'manual',
+		includeInMyDaySuggestions: true,
 		projectId: null,
 		ownerUserId: 'u1',
 		position: 0,

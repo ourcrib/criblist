@@ -78,6 +78,10 @@ items from across your workspace automatically:
   Planner** suggests open tasks that fit the day — nudging yard work and outdoor
   errands up on clear mild days, indoor chores up when it is raining or snowing,
   and keeping suggestions light when your schedule is packed.
+- **Choose where suggestions come from** — open a list or project's **⋯** menu,
+  choose **Edit**, and turn **My Day suggestions** off for reference lists,
+  wishlists, or backlogs you do not want to hear from. Anything already in My Day
+  stays put, and the list or project itself is unchanged.
 - **Instant Search** — tap **Search** at the top of the sidebar to find any
   project, list, task, note, label, or checklist step in seconds.
 - **Easy thumb navigation on phones** — a bottom bar keeps **My Day**,

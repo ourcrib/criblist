@@ -763,4 +763,23 @@ export const FAMILY_MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    // Per-container opt-out for the My Day Day Planner. This only controls
+    // automatic suggestions: tasks already added to My Day and every other view
+    // are unchanged. Existing and newly created containers stay included unless
+    // someone explicitly turns suggestions off.
+    version: 11,
+    name: 'family-my-day-suggestion-exclusions',
+    run: (raw) => {
+      const projectColumns = raw.pragma('table_info(projects)') as Array<{ name: string }>;
+      if (!projectColumns.some((c) => c.name === 'include_in_my_day_suggestions')) {
+        raw.exec('ALTER TABLE projects ADD COLUMN include_in_my_day_suggestions INTEGER NOT NULL DEFAULT 1');
+      }
+
+      const listColumns = raw.pragma('table_info(lists)') as Array<{ name: string }>;
+      if (!listColumns.some((c) => c.name === 'include_in_my_day_suggestions')) {
+        raw.exec('ALTER TABLE lists ADD COLUMN include_in_my_day_suggestions INTEGER NOT NULL DEFAULT 1');
+      }
+    },
+  },
 ];

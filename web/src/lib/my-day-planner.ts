@@ -215,6 +215,26 @@ function containerFor(task: Task, containers: Container[]): Container | null {
 	return null;
 }
 
+/**
+ * A list opt-out applies to its own tasks; a project opt-out also covers tasks
+ * in lists nested beneath it. Missing settings fail open so older cached data
+ * keeps the original included-by-default behavior.
+ */
+function excludedFromSuggestions(task: Task, containers: Container[]): boolean {
+	const list =
+		task.listId === null
+			? null
+			: containers.find((c) => c.kind === 'list' && c.id === task.listId) ?? null;
+	if (list?.includeInMyDaySuggestions === false) return true;
+
+	// A list's current parent is authoritative if the task still carries a
+	// stale projectId from before that list was moved.
+	const projectId = list ? list.projectId : task.projectId;
+	if (projectId === null) return false;
+	const project = containers.find((c) => c.kind === 'project' && c.id === projectId);
+	return project?.includeInMyDaySuggestions === false;
+}
+
 function columnFor(task: Task, container: Container | null) {
 	if (!container || task.columnId === null) return null;
 	return container.columns?.find((c) => c.id === task.columnId) ?? null;
@@ -259,6 +279,7 @@ export function planMyDay(input: PlannerInput): PlannerSuggestion[] {
 		if (task.completed) continue;
 		if (task.myDayDate === today) continue;
 		if (dismissed.has(task.id)) continue;
+		if (excludedFromSuggestions(task, containers)) continue;
 
 		const container = containerFor(task, containers);
 		if (isRejected(task, container)) continue;

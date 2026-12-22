@@ -193,6 +193,7 @@ export function projectShape(row: any) {
     ownerUserId: row.owner_user_id,
     defaultView: row.default_view,
     sortMode: (row.sort_mode ?? 'manual') as SortMode,
+    includeInMyDaySuggestions: Number(row.include_in_my_day_suggestions ?? 1) === 1,
     customFieldIds: normalizeCustomFieldIds(parseJson<number[]>(row.custom_field_ids_json, [])),
     sourceTemplateId:
       row.source_template_id === null || row.source_template_id === undefined
@@ -218,6 +219,7 @@ export function listShape(row: any) {
     ownerUserId: row.owner_user_id,
     defaultView: row.default_view,
     sortMode: (row.sort_mode ?? 'manual') as SortMode,
+    includeInMyDaySuggestions: Number(row.include_in_my_day_suggestions ?? 1) === 1,
     customFieldIds: normalizeCustomFieldIds(parseJson<number[]>(row.custom_field_ids_json, [])),
     sourceTemplateId:
       row.source_template_id === null || row.source_template_id === undefined
@@ -377,6 +379,7 @@ export interface CreateProjectInput {
   ownerUserId: string;
   defaultView?: ProjectView;
   sortMode?: SortMode;
+  includeInMyDaySuggestions?: boolean;
   customFieldIds?: number[];
   position?: number;
   columns?: Array<ColumnInput | string> | null;
@@ -388,8 +391,8 @@ export async function createProject(db: SqliteFacade, input: CreateProjectInput)
   const now = isoNow();
   const customFieldIds = normalizeCustomFieldIds(input.customFieldIds ?? []);
   const res = await db.execute({
-    sql: `INSERT INTO projects (title, description, icon, color, visibility, owner_user_id, default_view, sort_mode, custom_field_ids_json, source_template_id, position, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT INTO projects (title, description, icon, color, visibility, owner_user_id, default_view, sort_mode, include_in_my_day_suggestions, custom_field_ids_json, source_template_id, position, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       input.title,
       input.description ?? null,
@@ -399,6 +402,7 @@ export async function createProject(db: SqliteFacade, input: CreateProjectInput)
       input.ownerUserId,
       input.defaultView ?? 'board',
       input.sortMode ?? 'manual',
+      input.includeInMyDaySuggestions === false ? 0 : 1,
       JSON.stringify(customFieldIds),
       input.sourceTemplateId ?? null,
       input.position ?? 0,
@@ -425,6 +429,7 @@ export interface CreateListInput {
   ownerUserId: string;
   defaultView?: ProjectView;
   sortMode?: SortMode;
+  includeInMyDaySuggestions?: boolean;
   customFieldIds?: number[];
   position?: number;
   columns?: Array<ColumnInput | string> | null;
@@ -436,8 +441,8 @@ export async function createList(db: SqliteFacade, input: CreateListInput): Prom
   const now = isoNow();
   const customFieldIds = normalizeCustomFieldIds(input.customFieldIds ?? []);
   const res = await db.execute({
-    sql: `INSERT INTO lists (project_id, title, description, icon, color, visibility, owner_user_id, default_view, sort_mode, custom_field_ids_json, source_template_id, position, created_at, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    sql: `INSERT INTO lists (project_id, title, description, icon, color, visibility, owner_user_id, default_view, sort_mode, include_in_my_day_suggestions, custom_field_ids_json, source_template_id, position, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       input.projectId ?? null,
       input.title,
@@ -448,6 +453,7 @@ export async function createList(db: SqliteFacade, input: CreateListInput): Prom
       input.ownerUserId,
       input.defaultView ?? 'list',
       input.sortMode ?? 'manual',
+      input.includeInMyDaySuggestions === false ? 0 : 1,
       JSON.stringify(customFieldIds),
       input.sourceTemplateId ?? null,
       input.position ?? 0,
