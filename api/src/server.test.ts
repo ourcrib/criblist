@@ -659,6 +659,73 @@ describe('Criblist workspace API', () => {
     expect(secondIds.some((id: number) => firstIds.includes(id))).toBe(false);
   });
 
+  it('serves one task’s merged history (who added it, who checked it off)', async () => {
+    const list = await req('POST', '/api/v1/lists', {
+      token: A.token,
+      body: { title: 'History list', visibility: 'family' },
+    });
+    const listId = list.body.list.id;
+    const task = await req('POST', '/api/v1/tasks', {
+      token: A.token,
+      body: { title: 'History item', listId },
+    });
+    const taskId = task.body.task.id;
+
+    // The generic stream accepts an entityId filter.
+    const filtered = await req(
+      'GET',
+      `/api/v1/activity?entityType=task&entityId=${taskId}&limit=200`,
+      { token: A.token },
+    );
+    expect(filtered.status).toBe(200);
+    expect(filtered.body.events.length).toBeGreaterThan(0);
+    expect(
+      filtered.body.events.every((e: any) => e.entityType === 'task' && e.entityId === String(taskId)),
+    ).toBe(true);
+
+    // The merged endpoint shows who created it, exactly once.
+    let res = await req('GET', `/api/v1/tasks/${taskId}/activity`, { token: A.token });
+    expect(res.status).toBe(200);
+    let created = res.body.history.filter((e: any) => e.action === 'task.created');
+    expect(created).toHaveLength(1);
+    expect(created[0].actorUserId).toBe(A.userId);
+
+    // A family member checks it off, and that shows exactly once too.
+    await req('PATCH', `/api/v1/tasks/${taskId}`, { token: B.token, body: { completed: true } });
+    res = await req('GET', `/api/v1/tasks/${taskId}/activity`, { token: A.token });
+    const completed = res.body.history.filter((e: any) => e.action === 'task.completed');
+    expect(completed).toHaveLength(1);
+    expect(completed[0].actorUserId).toBe(B.userId);
+
+    // After the stream rows are gone (a restore, or pre-stream data), the task
+    // row's own owner / completed_by fields are folded back in.
+    const db = getFamilyClient(A.familyId);
+    await db.execute({
+      sql: "DELETE FROM activity_events WHERE entity_type = 'task' AND entity_id = ?",
+      args: [String(taskId)],
+    });
+    res = await req('GET', `/api/v1/tasks/${taskId}/activity`, { token: A.token });
+    const synthesizedCreated = res.body.history.find(
+      (e: any) => e.action === 'task.created' && e.metadata?.synthesized === true,
+    );
+    expect(synthesizedCreated).toBeTruthy();
+    expect(synthesizedCreated.actorUserId).toBe(A.userId);
+    const synthesizedCompleted = res.body.history.find(
+      (e: any) => e.action === 'task.completed' && e.metadata?.synthesized === true,
+    );
+    expect(synthesizedCompleted).toBeTruthy();
+    expect(synthesizedCompleted.actorUserId).toBe(B.userId);
+
+    // A private item the member cannot see 404s instead of leaking its history.
+    const priv = await req('POST', '/api/v1/tasks', {
+      token: A.token,
+      body: { title: 'Secret history item', listId, visibility: 'private' },
+    });
+    const privId = priv.body.task.id;
+    const denied = await req('GET', `/api/v1/tasks/${privId}/activity`, { token: B.token });
+    expect(denied.status).toBe(404);
+  });
+
   it('records deletes, restores, purges, and retention changes', async () => {
     const list = await req('POST', '/api/v1/lists', {
       token: A.token,

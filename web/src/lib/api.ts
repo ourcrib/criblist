@@ -14,6 +14,7 @@ import { browser } from '$app/environment';
 import { writable } from 'svelte/store';
 import type {
 	ActivityEntityType,
+	ActivityEvent,
 	ActivityPage,
 	ArchivedItem,
 	CalendarFeedView,
@@ -338,6 +339,8 @@ export interface ActivityQuery {
 	/** Keyset cursor: return events with an id strictly below this. */
 	before?: number | null;
 	entityType?: ActivityEntityType | null;
+	/** Restrict to one item (pass `entityType` alongside). */
+	entityId?: number | string | null;
 	action?: string | null;
 	/** A `users.id`, to show one person's activity. */
 	actor?: string | null;
@@ -349,6 +352,7 @@ export const activityAPI = {
 		if (query.limit) params.limit = String(query.limit);
 		if (query.before) params.before = String(query.before);
 		if (query.entityType) params.entityType = query.entityType;
+		if (query.entityId !== null && query.entityId !== undefined) params.entityId = String(query.entityId);
 		if (query.action) params.action = query.action;
 		if (query.actor) params.actor = query.actor;
 		return api.get<ActivityPage>('/activity', { params }).then((r) => r.data);
@@ -832,6 +836,9 @@ export const tasksAPI = {
 	update: (id: number, body: TaskUpdate) =>
 		api.patch<{ task: Task }>(`/tasks/${id}`, body).then((r) => r.data.task),
 	remove: (id: number) => api.delete(`/tasks/${id}`).then((r) => r.data),
+	/** One item's merged timeline (who created it, who checked it off, …). */
+	activity: (taskId: number) =>
+		api.get<{ history: ActivityEvent[] }>(`/tasks/${taskId}/activity`).then((r) => r.data.history),
 	comments: (taskId: number) =>
 		api.get<{ comments: TaskComment[] }>(`/tasks/${taskId}/comments`).then((r) => r.data.comments),
 	addComment: (taskId: number, body: { body: string; transition?: string | null; authorKind?: 'user' | 'agent' }) =>
