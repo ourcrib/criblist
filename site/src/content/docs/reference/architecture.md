@@ -117,14 +117,16 @@ registry.
 | Auth | JWT with a 30-day expiry, carrying `userId`, `email`, `familyId`, `role`. Never mint a token without an expiry; never trust a `familyId` from anywhere but a verified JWT. |
 | Query construction | Parameterized only. Every route uses `execute({ sql: '…', args: [...] })`. |
 | Body validation | Every mutating request body goes through `zod` before it touches the database. |
-| Ordering | Board and task ordering uses a gap-friendly `position` column rewritten only for the moved item, inside a single transaction per drop. |
+| Ordering | Tasks use `REAL` positions spaced by `1024`; an ordinary drop updates only the moved row. If neighbors collide or midpoint precision runs out, `POST /tasks/reorder` validates every submitted visible id and re-spaces that subset in one transaction. Private rows outside the caller's visibility are never required or touched. |
 | Bulk movement | `GET /families/:id/export` and `POST /families/:id/restore`, owner/admin-gated. Extend these rather than adding a parallel import path. |
 | Agent access | `POST /mcp` presents an opaque per-family token (not a JWT) and calls these same routes with the caller's visibility. See [Agent access (MCP)](./agent-access/). |
 
 ## Client-side
 
-A quick-add or a check-off that might fail offline is queued in `localStorage`
-under `criblist.outbox`, capped at the most recent 200 entries. The queue flushes
+A quick-add, check-off, or card move that might fail offline is queued in
+`localStorage` under `criblist.outbox`, capped at the most recent 200 entries.
+A rare precision rebalance is queued before its card update so both replay in
+order. The queue flushes
 when the app mounts and every 60 seconds while it is open. That is what lets you
 add a task in a basement and watch it sync later.
 

@@ -24,6 +24,7 @@ import {
 	type CustomFieldUpdate,
 	type ProjectUpdate,
 	type TaskCreate,
+	type TaskReorder,
 	type TaskUpdate,
 	type WishlistShareSettings
 } from '$lib/api';
@@ -36,6 +37,7 @@ import type {
 	Family,
 	InstantiateTemplateResponse,
 	Member,
+	Priority,
 	SmartView,
 	Subtask,
 	Task,
@@ -48,7 +50,8 @@ import {
 	localId,
 	todayIso
 } from '$lib/types';
-import { distinctLabels, isCompletionColumn, isRejectedColumn } from '$lib/format';
+import { distinctLabels, isCompletionColumn, isRejectedColumn, PRIORITY_LABEL } from '$lib/format';
+import { TASK_POSITION_GAP } from '$lib/sort';
 import { fail, notify } from './feedback';
 import { uiActions } from './ui';
 import { resetCalendar } from './calendar';
@@ -186,11 +189,25 @@ function withCounts(task: Task, subtasks: Subtask[]): Task {
 	};
 }
 
-function nextTaskPosition(state: AppState, input: Pick<TaskCreate, 'listId' | 'projectId'>): number {
-	const siblings = state.tasks.filter(
-		(t) => t.listId === (input.listId ?? null) && t.projectId === (input.projectId ?? null)
-	);
-	return siblings.reduce((max, t) => Math.max(max, t.position + 1), 0);
+function nextTaskPosition(
+	state: AppState,
+	input: Pick<TaskCreate, 'listId' | 'projectId' | 'columnId'>
+): number {
+	const container = containerById(state, input.listId ?? input.projectId ?? null);
+	const columns = columnsFor(container);
+	const fallbackColumn = columns[0]?.id ?? null;
+	const targetColumn =
+		input.columnId !== null && input.columnId !== undefined && columns.some((c) => c.id === input.columnId)
+			? input.columnId
+			: (input.columnId ?? fallbackColumn);
+	const siblings = state.tasks.filter((t) => {
+		if (t.listId !== (input.listId ?? null) || t.projectId !== (input.projectId ?? null)) return false;
+		const taskColumn =
+			t.columnId !== null && columns.some((c) => c.id === t.columnId) ? t.columnId : fallbackColumn;
+		return taskColumn === targetColumn;
+	});
+	if (siblings.length === 0) return TASK_POSITION_GAP;
+	return siblings.reduce((max, t) => Math.max(max, t.position), Number.NEGATIVE_INFINITY) + TASK_POSITION_GAP;
 }
 
 // ---------------------------------------------------------------------------
@@ -528,6 +545,49 @@ export const taskActions = {
 		}
 	},
 
+	/** Re-space a visible lane only after midpoint precision has collapsed. */
+	async reorder(body: TaskReorder): Promise<boolean> {
+		const state = get(appStore);
+		const previous = new Map<number, number>();
+		const positions = new Map(body.orderedTaskIds.map((id, index) => [id, (index + 1) * TASK_POSITION_GAP]));
+		for (const id of body.orderedTaskIds) {
+			const task = state.tasks.find((t) => t.id === id);
+			if (task) previous.set(id, task.position);
+			if (id < 0) amendQueuedCreate(id, { position: positions.get(id) });
+		}
+		appStore.update((s) => ({
+			...s,
+			tasks: s.tasks.map((task) => {
+				const position = positions.get(task.id);
+				return position === undefined ? task : { ...task, position };
+			})
+		}));
+		if (isOffline()) {
+			enqueue({ op: 'task.reorder', body });
+			return true;
+		}
+		try {
+			const saved = await tasksAPI.reorder(body);
+			for (const task of saved) replaceTask(task.id, task);
+			return true;
+		} catch (err) {
+			if (hasResponse(err)) {
+				appStore.update((s) => ({
+					...s,
+					tasks: s.tasks.map((task) => {
+						const position = previous.get(task.id);
+						return position === undefined ? task : { ...task, position };
+					})
+				}));
+				fail(errorMessage(err, 'Could not reorder the cards.'));
+				return false;
+			} else {
+				enqueue({ op: 'task.reorder', body });
+				return true;
+			}
+		}
+	},
+
 	async remove(id: number): Promise<void> {
 		const removed = removeTaskLocal(id);
 		uiActions.closeSheet();
@@ -584,37 +644,59 @@ export const taskActions = {
 		await taskActions.update(id, { myDayDate: task.myDayDate === today ? null : today });
 	},
 
-	/** Drag-and-drop / Move control: reassign the column and keep Done in sync. */
-	async move(id: number, columnId: number, position: number): Promise<void> {
+	/** Drag-and-drop / Move control: reassign a slot, priority, and Done state atomically. */
+	async move(
+		id: number,
+		columnId: number,
+		position: number,
+		priority?: Priority,
+		boardContainer?: Container
+	): Promise<void> {
 		const state = get(appStore);
 		const task = state.tasks.find((t) => t.id === id);
 		if (!task) return;
-		const columns = columnsFor(containerOf(state, task));
+		const columns = columnsFor(boardContainer ?? containerOf(state, task));
+		const current = columns.find((c) => c.id === task.columnId) ?? columns[0] ?? null;
 		const target = columns.find((c) => c.id === columnId) ?? null;
 		const patch: TaskUpdate = { columnId, position };
-		if (target && isRejectedColumn(target)) {
-			// A rejected lane never completes a card.
-			patch.completed = false;
-		} else if (target && isCompletionColumn(target)) {
-			patch.completed = true;
-		} else if (task.completed) {
-			// Moving out of a completion lane reopens the card.
-			patch.completed = false;
+		if (priority !== undefined) patch.priority = priority;
+		// Reordering inside a lane must never complete or reopen the card.
+		if ((current?.id ?? null) !== columnId) {
+			if (target && isRejectedColumn(target)) {
+				patch.completed = false;
+			} else if (target && isCompletionColumn(target)) {
+				patch.completed = true;
+			} else if (task.completed) {
+				patch.completed = false;
+			}
 		}
 		await taskActions.update(id, patch);
 	},
 
 	/** Move a card and optionally attach a feedback note in one step. */
-	async triage(id: number, columnId: number, position: number, note?: string | null): Promise<void> {
+	async triage(
+		id: number,
+		columnId: number,
+		position: number,
+		note?: string | null,
+		priority?: Priority,
+		boardContainer?: Container
+	): Promise<void> {
 		const state = get(appStore);
 		const task = state.tasks.find((t) => t.id === id);
 		if (task) {
-			const columns = columnsFor(containerOf(state, task));
-			const from = columns.find((c) => c.id === task.columnId)?.title ?? 'Unknown';
-			const to = columns.find((c) => c.id === columnId)?.title ?? 'Unknown';
-			await taskActions.move(id, columnId, position);
+			const columns = columnsFor(boardContainer ?? containerOf(state, task));
+			const current = columns.find((c) => c.id === task.columnId) ?? columns[0] ?? null;
+			const target = columns.find((c) => c.id === columnId) ?? null;
+			await taskActions.move(id, columnId, position, priority, boardContainer);
 			if (note && note.trim()) {
-				await commentActions.add(id, note, { transition: `${from} → ${to}` });
+				let transition: string | null = null;
+				if ((current?.id ?? null) !== columnId) {
+					transition = `${current?.title ?? 'Unknown'} → ${target?.title ?? 'Unknown'}`;
+				} else if (priority !== undefined && priority !== task.priority) {
+					transition = `Priority: ${PRIORITY_LABEL[task.priority]} → ${PRIORITY_LABEL[priority]}`;
+				}
+				await commentActions.add(id, note, { transition });
 			}
 		}
 	}

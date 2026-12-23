@@ -122,19 +122,19 @@ the same read the app makes, and an agent write is a normal write.
 | `create_list` / `create_project` | add a container (defaults to `private`) |
 | `update_list` / `update_project` | rename, recolor, or re-file a container |
 | `create_task` | add a task to a list (and optionally a column) |
-| `update_task` | change title, notes, due date, labels, assignee, or column |
+| `update_task` | change title, notes, due date, labels, assignee, column, priority, or exact position |
 | `complete_task` / `uncomplete_task` | tick, or un-tick, a task |
 | `star_task` / `unstar_task` | add or remove it from **Starred** |
 | `add_to_my_day` / `remove_from_my_day` | place a task in **My Day** |
 | `assign_task` | set the household member responsible |
 | `add_subtask` / `update_subtask` / `complete_subtask` | manage a task's checklist |
 | `add_label` / `assign_label` | create a label and attach it |
-| `move_task` | file a task into another list or column |
+| `move_task_column` | move a task to another column, or place it at the top, bottom, or immediately before or after another visible card in its current column; optionally change priority in the same write |
 | `share_task` / `unshare_task` | flip visibility between **family** and **private** |
 
 There is deliberately **no delete tool**. A delete is destructive and
 irreversible; it is out of scope for the agent surface, which is additive and
-correctable. `move_task` and `update_task` cover the corrections an agent should
+correctable. `move_task_column` and `update_task` cover the corrections an agent should
 make.
 
 ### Resource

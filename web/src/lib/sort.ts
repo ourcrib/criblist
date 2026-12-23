@@ -29,6 +29,38 @@ export const SORT_MODE_OPTIONS: { value: SortMode; label: string }[] = (
 
 const PRIORITY_RANK: Record<string, number> = { urgent: 0, high: 1, normal: 2, low: 3 };
 
+/** Gap left between task positions so ordinary drops update only one row. */
+export const TASK_POSITION_GAP = 1024;
+/** Below this gap, floating-point midpoint ordering needs a lane rebalance. */
+export const TASK_POSITION_EPSILON = 1e-5;
+
+type Positioned = Pick<Task, 'position'>;
+
+/**
+ * Find a position between two visible neighbors. `null` means their ordering
+ * has collapsed (or exhausted numeric precision) and the lane should be
+ * rebalanced before the drop is saved.
+ */
+export function computeDropPosition(previous?: Positioned | null, next?: Positioned | null): number | null {
+	const before = previous?.position;
+	const after = next?.position;
+	if (before !== undefined && before !== null && !Number.isFinite(before)) return null;
+	if (after !== undefined && after !== null && !Number.isFinite(after)) return null;
+	if (before === undefined || before === null) {
+		if (after === undefined || after === null) return TASK_POSITION_GAP;
+		const position = after - TASK_POSITION_GAP;
+		return Number.isFinite(position) && position < after ? position : null;
+	}
+	if (after === undefined || after === null) {
+		const position = before + TASK_POSITION_GAP;
+		return Number.isFinite(position) && position > before ? position : null;
+	}
+	const gap = after - before;
+	if (gap <= TASK_POSITION_EPSILON) return null;
+	const midpoint = before + gap / 2;
+	return midpoint > before && midpoint < after ? midpoint : null;
+}
+
 /** The first label A–Z (case-insensitive), or null when the task has none. */
 export function primaryLabel(task: Task): string | null {
 	const labels = (task.labels ?? []).map(canonicalLabel).filter(Boolean);

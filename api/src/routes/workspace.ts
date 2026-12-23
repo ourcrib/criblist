@@ -27,6 +27,7 @@ import {
   createSubtask,
   createTask,
   customFieldShape,
+  effectiveTaskColumnId,
   isCompletionColumn,
   isRejectedColumn,
   isoNow,
@@ -1275,7 +1276,7 @@ workspaceRoutes.post(
       recurrenceRule: z.string().nullish(),
       labels: z.array(z.string()).optional(),
       customFields: customFieldValuesSchema.optional(),
-      position: z.number().int().optional(),
+      position: z.number().finite().optional(),
     }),
   ),
   async (c) => {
@@ -1313,7 +1314,7 @@ workspaceRoutes.post(
       recurrenceRule: body.recurrenceRule ?? null,
       labels: body.labels ?? [],
       customFields,
-      position: body.position ?? 0,
+      position: body.position,
     });
     await recordActivity(db, {
       actorUserId: userId,
@@ -1327,6 +1328,75 @@ workspaceRoutes.post(
       metadata: { title: body.title, listId, projectId: parent.projectId },
     });
     return c.json({ task: await fullTask(db, id, visibleFieldIds) }, 201);
+  },
+);
+
+// Precision/collision fallback for a visible lane (or a filtered subset of it).
+// The caller patches the actively dragged task separately; every id submitted
+// here must already be in this exact bucket. Other people's private tasks are
+// neither required nor touched, and the supplied ids may be a subset.
+workspaceRoutes.post(
+  '/tasks/reorder',
+  zValidator(
+    'json',
+    z.object({
+      listId: z.number().int().nullish(),
+      projectId: z.number().int().nullish(),
+      columnId: z.number().int().nullable(),
+      orderedTaskIds: z.array(z.number().int().positive()).min(1),
+    }),
+  ),
+  async (c) => {
+    const db = c.get('db');
+    const userId = c.get('userId');
+    const body = c.req.valid('json');
+    const listId = body.listId ?? null;
+    let projectId = body.projectId ?? null;
+    if (listId !== null) {
+      // A task nested in a list inherits the list's project on create. Resolve
+      // that canonical bucket when the web client identifies the list alone.
+      const parent = await resolveTaskParent(db, userId, listId, projectId);
+      if (!parent.ok) return c.json({ error: 'List or project not found' }, 404);
+      projectId = parent.projectId;
+    }
+    const seen = new Set<number>();
+    for (const id of body.orderedTaskIds) {
+      if (seen.has(id)) return c.json({ error: 'Task order contains a duplicate id' }, 400);
+      seen.add(id);
+      const task = await loadTask(db, id);
+      if (!(await taskVisible(db, userId, task))) return c.json({ error: 'Task not found' }, 404);
+      const container = taskContainer(task);
+      const columnId = task.column_id === null || task.column_id === undefined ? null : Number(task.column_id);
+      const effectiveColumnId = await effectiveTaskColumnId(
+        db,
+        { ...container, columnId },
+        { listId, projectId },
+      );
+      const containerMatches =
+        listId !== null
+          ? container.listId === listId && container.projectId === projectId
+          : projectId !== null
+            ? container.projectId === projectId
+            : container.listId === null && container.projectId === null;
+      if (!containerMatches || effectiveColumnId !== body.columnId) {
+        return c.json({ error: 'Task order does not match this lane' }, 400);
+      }
+    }
+
+    const now = isoNow();
+    await db.transaction(async (tx) => {
+      for (let i = 0; i < body.orderedTaskIds.length; i++) {
+        await tx.execute({
+          sql: 'UPDATE tasks SET position = ?, updated_at = ? WHERE id = ?',
+          args: [(i + 1) * 1024, now, body.orderedTaskIds[i]],
+        });
+      }
+    });
+
+    const visibleFieldIds = new Set((await loadVisibleCustomFields(db, userId)).map((field) => field.id));
+    const tasks = [];
+    for (const id of body.orderedTaskIds) tasks.push(await fullTask(db, id, visibleFieldIds));
+    return c.json({ tasks });
   },
 );
 
@@ -1347,7 +1417,7 @@ workspaceRoutes.patch(
       labels: z.array(z.string()).optional(),
       customFields: customFieldValuesSchema.optional(),
       completed: z.boolean().optional(),
-      position: z.number().int().optional(),
+      position: z.number().finite().optional(),
       listId: z.number().int().nullish(),
       projectId: z.number().int().nullish(),
       columnId: z.number().int().nullish(),
@@ -1373,6 +1443,15 @@ workspaceRoutes.patch(
     }
 
     const body = c.req.valid('json');
+    const previousContainer = taskContainer(task);
+    const previousColumnId = task.column_id === null || task.column_id === undefined ? null : Number(task.column_id);
+    const previousEffectiveColumnId = await effectiveTaskColumnId(db, {
+      ...previousContainer,
+      columnId: previousColumnId,
+    });
+    const listChanged = body.listId !== undefined && (body.listId ?? null) !== previousContainer.listId;
+    const projectChanged = body.projectId !== undefined && (body.projectId ?? null) !== previousContainer.projectId;
+    const columnChanged = body.columnId !== undefined && (body.columnId ?? null) !== previousEffectiveColumnId;
     const sets: string[] = [];
     const args: unknown[] = [];
     const set = (col: string, value: unknown) => {
@@ -1427,18 +1506,30 @@ workspaceRoutes.patch(
     if (body.columnId !== undefined) {
       const columnId = body.columnId ?? null;
       if (columnId !== null) {
-        const res = await db.execute({ sql: 'SELECT title, role FROM board_columns WHERE id = ? LIMIT 1', args: [columnId] });
+        const res = await db.execute({
+          sql: 'SELECT title, role, list_id, project_id FROM board_columns WHERE id = ? LIMIT 1',
+          args: [columnId],
+        });
         const column = res.rows[0] as any;
         if (!column) return c.json({ error: 'Column not found' }, 404);
+        const destinationListId = body.listId !== undefined ? (body.listId ?? null) : previousContainer.listId;
+        const destinationProjectId =
+          body.projectId !== undefined ? (body.projectId ?? null) : previousContainer.projectId;
+        const columnListId = column.list_id == null ? null : Number(column.list_id);
+        const columnProjectId = column.project_id == null ? null : Number(column.project_id);
+        const matchesDestination =
+          (destinationListId !== null && columnListId === destinationListId) ||
+          (destinationProjectId !== null && columnProjectId === destinationProjectId);
+        if (!matchesDestination) return c.json({ error: 'Column not found' }, 404);
         const target = { title: String(column.title), role: column.role };
-        if (isCompletionColumn(target)) {
+        if (isCompletionColumn(target) && (columnChanged || body.completed !== undefined)) {
           completedChange = true;
-        } else if (isRejectedColumn(target)) {
+        } else if (isRejectedColumn(target) && (columnChanged || body.completed !== undefined)) {
           // Rejected is never complete, whatever the caller asked for.
           completedChange = false;
-        } else if (completedChange === undefined && Number(task.completed) === 1 && completedChange !== false) {
+        } else if (columnChanged && completedChange === undefined && Number(task.completed) === 1) {
           // Moving out of a completion lane clears completion unless overridden.
-          const prev = task.column_id === null || task.column_id === undefined ? null : Number(task.column_id);
+          const prev = previousEffectiveColumnId;
           if (prev !== null) {
             const prevRes = await db.execute({ sql: 'SELECT title, role FROM board_columns WHERE id = ? LIMIT 1', args: [prev] });
             const prevCol = prevRes.rows[0] as any;
@@ -1451,7 +1542,9 @@ workspaceRoutes.patch(
       set('column_id', columnId);
     }
 
-    if (completedChange !== undefined) {
+    const completionChanged =
+      completedChange !== undefined && completedChange !== (Number(task.completed) === 1);
+    if (completedChange !== undefined && completionChanged) {
       if (completedChange) {
         set('completed', 1);
         set('completed_at', isoNow());
@@ -1469,7 +1562,7 @@ workspaceRoutes.patch(
 
     // When marked complete (and no explicit column given), move the card to the
     // Done column of its board if one exists.
-    if (completedChange === true && body.columnId === undefined) {
+    if (completedChange === true && completionChanged && body.columnId === undefined) {
       const fresh = await loadTask(db, id);
       const doneId = fresh ? await doneColumnId(db, fresh) : null;
       if (doneId !== null) {
@@ -1485,17 +1578,13 @@ workspaceRoutes.patch(
       }
       let action = 'task.updated';
       let summary = `updated the task “${title}”`;
-      if (completedChange === true) {
+      if (completedChange === true && completionChanged) {
         action = 'task.completed';
         summary = `completed the task “${title}”`;
-      } else if (completedChange === false) {
+      } else if (completedChange === false && completionChanged) {
         action = 'task.reopened';
         summary = `reopened the task “${title}”`;
-      } else if (
-        body.listId !== undefined ||
-        body.projectId !== undefined ||
-        body.columnId !== undefined
-      ) {
+      } else if (listChanged || projectChanged || columnChanged) {
         action = 'task.moved';
         summary = `moved the task “${title}”`;
       } else if (body.assignedToUserId !== undefined) {

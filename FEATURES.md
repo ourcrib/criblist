@@ -25,12 +25,18 @@ lives in the codebase, and what is still **planned**.
   subtask (`2/5`) pills, and a collapsed-by-default **Completed** drawer with
   inline clear.
 - **Board view (planning & triage)** — Horizontal lanes on desktop (with a
-  full-width expand toggle), whole-column drag-and-drop plus `Move left` /
-  `Move right` and `Add column left` / `Add column right` menu actions, semantic
-  lane roles (`default`, `done` auto-completes cards, `rejected` closes ideas
-  without marking them done), WIP limits, 1-step **Triage & Move** modal with
-  transition notes (`Proposed → Rejected`), and a single-column switcher on
-  mobile (`< md`).
+  full-width expand toggle), column drag-and-drop plus `Move left` / `Move
+  right` and `Add column left` / `Add column right` menu actions, semantic lane
+  roles (`default`, `done` auto-completes cards, `rejected` closes ideas without
+  marking them done), and WIP limits. Cards drop into exact slots within or
+  across lanes using gap-friendly `REAL` positions with a transactional,
+  visibility-safe rebalance fallback (`POST /api/v1/tasks/reorder`); card
+  up/down buttons and `Alt+Arrow` keys
+  handle small moves, priority bands update atomically during priority-sorted
+  drags, and non-normal priorities appear as theme-token badges. The 1-step
+  **Triage & Move** modal preserves a card's spot by default and adds native
+  position and priority controls alongside transition notes (`Proposed →
+  Rejected`); mobile (`< md`) keeps a single-column switcher.
 - **Smart Views** — Five live cross-list views: **My Day**, **Starred**,
   **Inbox**, **Assigned to Me** (`assigned`), and **Upcoming** (`Sidebar.svelte`,
   `api/src/routes/workspace.ts`).
@@ -215,6 +221,10 @@ lives in the codebase, and what is still **planned**.
     `create_custom_field`, `update_custom_field`, `delete_custom_field`,
     `instantiate_template`, `save_container_as_template`, `create_template`,
     `update_template`
+- **Agent task placement** — `update_task` accepts finite fractional positions;
+  `move_task_column` supports same-column moves, `top` / `bottom` placement,
+  visible `before_task_id` / `after_task_id` anchors, and atomic priority
+  changes, with the same write-scope and private-item checks as the web app.
 
 ---
 

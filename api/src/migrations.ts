@@ -339,7 +339,7 @@ export const FAMILY_MIGRATIONS: Migration[] = [
         completed            INTEGER NOT NULL DEFAULT 0,
         completed_at         TEXT,
         completed_by_user_id TEXT,
-        position             INTEGER NOT NULL DEFAULT 0,
+        position             REAL NOT NULL DEFAULT 0,
         created_at           TEXT,
         updated_at           TEXT
       );
@@ -779,6 +779,79 @@ export const FAMILY_MIGRATIONS: Migration[] = [
       const listColumns = raw.pragma('table_info(lists)') as Array<{ name: string }>;
       if (!listColumns.some((c) => c.name === 'include_in_my_day_suggestions')) {
         raw.exec('ALTER TABLE lists ADD COLUMN include_in_my_day_suggestions INTEGER NOT NULL DEFAULT 1');
+      }
+    },
+  },
+  {
+    // Give every existing task lane clean gaps for fractional drag-and-drop
+    // positions. SQLite's INTEGER affinity already accepts REAL values, so no
+    // table rebuild is needed; fresh databases declare REAL in family-v1.
+    // runMigrations wraps this synchronous pass in the migration transaction.
+    version: 12,
+    name: 'family-task-real-positions',
+    run: (raw) => {
+      type LaneRow = { id: number; project_id: number | null; list_id: number | null; column_id: number | null };
+      const parentKey = (row: { project_id: number | null; list_id: number | null }) =>
+        row.list_id !== null ? `list:${row.list_id}` : row.project_id !== null ? `project:${row.project_id}` : null;
+      const firstColumns = new Map<string, number>();
+      const validColumns = new Map<string, Set<number>>();
+      const columns = raw
+        .prepare('SELECT id, list_id, project_id FROM board_columns ORDER BY position, id')
+        .all() as Array<{ id: number; list_id: number | null; project_id: number | null }>;
+      for (const column of columns) {
+        const key = parentKey(column);
+        if (!key) continue;
+        const valid = validColumns.get(key) ?? new Set<number>();
+        valid.add(Number(column.id));
+        validColumns.set(key, valid);
+        if (!firstColumns.has(key)) firstColumns.set(key, Number(column.id));
+      }
+
+      // The board has always displayed NULL/unknown columns in its first real
+      // lane. Canonicalize those rows before spacing so migration cannot create
+      // duplicate positions in two buckets that render as one lane.
+      const existing = raw.prepare('SELECT id, project_id, list_id, column_id FROM tasks').all() as LaneRow[];
+      const setColumn = raw.prepare('UPDATE tasks SET column_id = ? WHERE id = ?');
+      for (const row of existing) {
+        const listKey = row.list_id !== null ? `list:${row.list_id}` : null;
+        const projectKey = row.project_id !== null ? `project:${row.project_id}` : null;
+        const first =
+          (listKey ? firstColumns.get(listKey) : undefined) ?? (projectKey ? firstColumns.get(projectKey) : undefined);
+        const current = row.column_id === null ? null : Number(row.column_id);
+        const valid =
+          current !== null &&
+          ((listKey !== null && validColumns.get(listKey)?.has(current)) ||
+            (projectKey !== null && validColumns.get(projectKey)?.has(current)));
+        if (first !== undefined && !valid) setColumn.run(first, row.id);
+      }
+
+      const rows = raw
+        .prepare(
+          `SELECT id, project_id, list_id, column_id
+           FROM tasks
+           ORDER BY project_id, list_id, column_id, position, id`,
+        )
+        .all() as LaneRow[];
+      const update = raw.prepare('UPDATE tasks SET position = ? WHERE id = ?');
+      let previous: { projectId: number | null; listId: number | null; columnId: number | null } | null = null;
+      let index = 0;
+      for (const row of rows) {
+        const bucket = {
+          projectId: row.project_id === null ? null : Number(row.project_id),
+          listId: row.list_id === null ? null : Number(row.list_id),
+          columnId: row.column_id === null ? null : Number(row.column_id),
+        };
+        if (
+          previous === null ||
+          previous.projectId !== bucket.projectId ||
+          previous.listId !== bucket.listId ||
+          previous.columnId !== bucket.columnId
+        ) {
+          index = 0;
+          previous = bucket;
+        }
+        index += 1;
+        update.run(index * 1024, row.id);
       }
     },
   },

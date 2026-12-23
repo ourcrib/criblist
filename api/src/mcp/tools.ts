@@ -276,6 +276,71 @@ function byPositionThenId(a: RouteTask, b: RouteTask): number {
   return a.position - b.position || a.id - b.id;
 }
 
+const TASK_POSITION_GAP = 1024;
+const MIN_TASK_POSITION_GAP = 1e-5;
+
+interface TaskPlacement {
+  placement?: 'top' | 'bottom';
+  beforeTaskId?: number;
+  afterTaskId?: number;
+}
+
+/** A gap-friendly position, or null when the visible neighbors need rebalancing. */
+function computeTaskPlacement(siblings: RouteTask[], options: TaskPlacement): number | null {
+  let previous: RouteTask | undefined;
+  let next: RouteTask | undefined;
+  if (options.placement === 'top') {
+    next = siblings[0];
+  } else if (options.placement === 'bottom') {
+    previous = siblings.at(-1);
+  } else if (options.beforeTaskId !== undefined) {
+    const index = siblings.findIndex((task) => task.id === options.beforeTaskId);
+    next = siblings[index];
+    previous = index > 0 ? siblings[index - 1] : undefined;
+  } else if (options.afterTaskId !== undefined) {
+    const index = siblings.findIndex((task) => task.id === options.afterTaskId);
+    previous = siblings[index];
+    next = index >= 0 ? siblings[index + 1] : undefined;
+  }
+
+  if (previous && next) {
+    const gap = next.position - previous.position;
+    if (!(gap > MIN_TASK_POSITION_GAP)) return null;
+    const position = previous.position + gap / 2;
+    return Number.isFinite(position) && position > previous.position && position < next.position
+      ? position
+      : null;
+  }
+  if (next) {
+    const position = next.position - TASK_POSITION_GAP;
+    return Number.isFinite(position) && position < next.position ? position : null;
+  }
+  if (previous) {
+    const position = previous.position + TASK_POSITION_GAP;
+    return Number.isFinite(position) && position > previous.position ? position : null;
+  }
+  return TASK_POSITION_GAP;
+}
+
+/** Apply both the task's own and its containers' privacy to a family-only token. */
+function taskVisibleToToken(bootstrap: BootstrapData, ctx: ToolContext, task: RouteTask): boolean {
+  if (ctx.allowPrivate) return true;
+  if (task.visibility === 'private') return false;
+  if (task.listId !== null) {
+    const list = bootstrap.lists.find((candidate) => candidate.id === task.listId);
+    if (!list || list.visibility === 'private') return false;
+  }
+  if (task.projectId !== null) {
+    const project = bootstrap.projects.find((candidate) => candidate.id === task.projectId);
+    if (!project || project.visibility === 'private') return false;
+  }
+  return true;
+}
+
+function priorityLabel(priority: string): string {
+  return priority.charAt(0).toUpperCase() + priority.slice(1);
+}
+
 /** Order tasks by the requested sort mode, always tie-breaking by `position, id`. */
 function compareTasks(a: RouteTask, b: RouteTask, mode: SortMode): number {
   switch (mode) {
@@ -800,6 +865,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
         my_day: z.boolean().optional().describe('true adds it to My Day, false removes it'),
         due_date: z.string().nullish(),
         priority: PRIORITY.optional(),
+        position: z.number().finite().optional().describe('Exact fractional position within the task lane'),
         column_id: z.number().int().positive().nullish(),
         column_title: z.string().optional().describe('Move to a column by title within the task’s board'),
         list_id: z.number().int().positive().nullish(),
@@ -820,7 +886,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
         return await withWrite(ctx, async () => {
           const bootstrap = await fetchBootstrap(ctx);
           const task = bootstrap.tasks.find((t) => t.id === args.task_id);
-          if (!task || (!ctx.allowPrivate && task.visibility === 'private')) {
+          if (!task || !taskVisibleToToken(bootstrap, ctx, task)) {
             throw new McpScopeError(`Task ${args.task_id} was not found.`);
           }
           if (!ctx.allowPrivate && args.visibility === 'private') {
@@ -849,6 +915,7 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
           if (args.my_day !== undefined) body.myDayDate = args.my_day ? todayIso() : null;
           if (args.due_date !== undefined) body.dueDate = args.due_date;
           if (args.priority !== undefined) body.priority = args.priority;
+          if (args.position !== undefined) body.position = args.position;
           if (columnId !== undefined) body.columnId = columnId;
           if (args.list_id !== undefined) body.listId = args.list_id;
           if (args.project_id !== undefined) body.projectId = args.project_id;
@@ -879,32 +946,49 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
   server.registerTool(
     'move_task_column',
     {
-      title: 'Move a task to a Kanban column',
+      title: 'Move or reorder a task in a Kanban column',
       description:
-        'Move a task card to a column by id or title (e.g. "In Progress", "Purchased"). Moving to a completion column marks the task complete; moving out reopens it; a rejected column never completes it. Pass comment to leave a note with a "From → To" transition in one call.',
+        'Move a task card to a column by id or title, or omit the destination to reorder within its current column. Use placement, before_task_id, or after_task_id for an exact slot and optionally change priority in the same update. Moving to a completion column marks the task complete; moving out reopens it; a rejected column never completes it. Pass comment to leave a note with useful transition context.',
       inputSchema: {
         task_id: z.number().int().positive().describe('The task id'),
-        column_id: z.number().int().positive().optional().describe('Destination column id'),
+        column_id: z.number().int().positive().optional().describe('Destination column id (default: current column)'),
         column_title: z.string().optional().describe('Destination column title (used when column_id is absent)'),
+        placement: z.enum(['top', 'bottom']).optional().describe('Place at the top or bottom of the destination lane'),
+        before_task_id: z.number().int().positive().optional().describe('Place immediately before this visible task in the destination lane'),
+        after_task_id: z.number().int().positive().optional().describe('Place immediately after this visible task in the destination lane'),
+        priority: PRIORITY.optional().describe('Change priority in the same atomic task update'),
         comment: z.string().max(4000).optional().describe('Optional note to attach, recorded with the transition'),
       },
       annotations: UPDATE,
     },
-    async ({ task_id, column_id, column_title, comment }) => {
+    async ({ task_id, column_id, column_title, placement, before_task_id, after_task_id, priority, comment }) => {
       try {
         return await withWrite(ctx, async () => {
-          if (column_id === undefined && !column_title) {
-            throw new McpScopeError('Provide either column_id or column_title.');
+          if (column_id !== undefined && column_title) {
+            throw new McpScopeError('Provide only one of column_id or column_title.');
           }
+          const anchorCount = Number(before_task_id !== undefined) + Number(after_task_id !== undefined);
+          if (anchorCount > 1 || (placement !== undefined && anchorCount > 0)) {
+            throw new McpScopeError('Choose only one of placement, before_task_id, or after_task_id.');
+          }
+          if (before_task_id === task_id || after_task_id === task_id) {
+            throw new McpScopeError('A task cannot be placed before or after itself.');
+          }
+
           const bootstrap = await fetchBootstrap(ctx);
           const task = bootstrap.tasks.find((t) => t.id === task_id);
-          if (!task || (!ctx.allowPrivate && task.visibility === 'private')) {
+          if (!task || !taskVisibleToToken(bootstrap, ctx, task)) {
             throw new McpScopeError(`Task ${task_id} was not found.`);
           }
 
+          const columns = columnsForTask(bootstrap, task);
+          const firstColumnId = columns[0]?.id ?? null;
+          const effectiveColumnFor = (candidate: RouteTask): number | null =>
+            candidate.columnId !== null && columns.some((column) => column.id === candidate.columnId)
+              ? candidate.columnId
+              : firstColumnId;
           let destination = column_id;
           if (destination === undefined && column_title) {
-            const columns = columnsForTask(bootstrap, task);
             const match = findColumnByTitle(columns, column_title);
             if (!match) {
               throw new McpScopeError(
@@ -915,22 +999,91 @@ export function registerTools(server: McpServer, ctx: ToolContext): void {
             }
             destination = match.id;
           }
-
-          const columns = columnsForTask(bootstrap, task);
-          const fromColumn = columns.find((c) => c.id === task.columnId) ?? null;
+          if (destination === undefined) destination = effectiveColumnFor(task) ?? undefined;
+          if (destination === undefined) {
+            throw new McpScopeError('Provide a destination column; this task is not currently in one.');
+          }
+          const fromColumn = columns.find((c) => c.id === effectiveColumnFor(task)) ?? null;
           const toColumn = columns.find((c) => c.id === destination) ?? null;
+          if (!toColumn) {
+            throw new McpScopeError(`Column ${destination} was not found on this task’s board.`);
+          }
+          const listColumns = task.listId !== null
+            ? (bootstrap.lists.find((list) => list.id === task.listId)?.columns ?? [])
+            : [];
+          const projectColumns = task.projectId !== null
+            ? (bootstrap.projects.find((project) => project.id === task.projectId)?.columns ?? [])
+            : [];
+          const destinationListId = listColumns.some((column) => column.id === destination) ? task.listId : null;
+          const destinationColumns = destinationListId !== null ? listColumns : projectColumns;
+          const firstDestinationColumnId = destinationColumns[0]?.id ?? null;
+          const effectiveDestinationColumnFor = (candidate: RouteTask): number | null =>
+            candidate.columnId !== null && destinationColumns.some((column) => column.id === candidate.columnId)
+              ? candidate.columnId
+              : firstDestinationColumnId;
+
+          let siblings = bootstrap.tasks
+            .filter(
+              (candidate) =>
+                candidate.id !== task_id &&
+                (destinationListId !== null
+                  ? candidate.listId === task.listId && candidate.projectId === task.projectId
+                  : candidate.projectId === task.projectId) &&
+                effectiveDestinationColumnFor(candidate) === destination &&
+                taskVisibleToToken(bootstrap, ctx, candidate),
+            )
+            .sort(byPositionThenId);
+          const hasPlacement = placement !== undefined || before_task_id !== undefined || after_task_id !== undefined;
+          const body: Record<string, unknown> = { columnId: destination };
+          if (priority !== undefined) body.priority = priority;
+
+          if (hasPlacement) {
+            for (const anchorId of [before_task_id, after_task_id]) {
+              if (anchorId !== undefined && !siblings.some((sibling) => sibling.id === anchorId)) {
+                throw new McpScopeError(`Anchor task ${anchorId} was not found in the destination lane.`);
+              }
+            }
+            const placementOptions = { placement, beforeTaskId: before_task_id, afterTaskId: after_task_id };
+            let position = computeTaskPlacement(siblings, placementOptions);
+            if (position === null) {
+              // Rebalance only the visible destination neighbors, then patch the
+              // target into the newly opened gap. The task's own column, position
+              // and priority still change together in one ordinary PATCH.
+              const rebalanced = await callFamilyRoute<{ tasks: RouteTask[] }>({
+                ...ctx,
+                path: '/api/v1/tasks/reorder',
+                method: 'POST',
+                body: {
+                  listId: destinationListId,
+                  projectId: task.projectId,
+                  columnId: destination,
+                  orderedTaskIds: siblings.map((sibling) => sibling.id),
+                },
+                tool: 'move_task_column',
+              });
+              siblings = rebalanced.tasks.sort(byPositionThenId);
+              position = computeTaskPlacement(siblings, placementOptions);
+            }
+            if (position === null) throw new McpScopeError('Could not open a position in the destination lane.');
+            body.position = position;
+          }
 
           const updated = await callFamilyRoute<{ task: RouteTask }>({
             ...ctx,
             path: `/api/v1/tasks/${task_id}`,
             method: 'PATCH',
-            body: { columnId: destination },
+            body,
             tool: 'move_task_column',
           });
 
           let postedComment: Record<string, unknown> | null = null;
           if (comment && comment.trim()) {
-            const transition = `${fromColumn?.title ?? 'Unknown'} → ${toColumn?.title ?? 'Unknown'}`;
+            let transition: string | null = null;
+            if (effectiveColumnFor(task) !== destination) {
+              transition = `${fromColumn?.title ?? 'Unknown'} → ${toColumn.title}`;
+            } else if (priority !== undefined && priority !== task.priority) {
+              transition = `Priority: ${priorityLabel(task.priority)} → ${priorityLabel(priority)}`;
+            }
             const res = await callFamilyRoute<{ comment: Record<string, unknown> }>({
               ...ctx,
               path: `/api/v1/tasks/${task_id}/comments`,
